@@ -1,2 +1,15 @@
-*__pycahce__*
+__pycache__/
 *.pyc
+.venv/
+original/
+outputs/
+sample/*.mp4
+output_videos/*.avi
+input_videos/*.mp4
+models/*.pt
+models/*.onnx
+datasets/
+runs/
+.pytest_cache/
+.env
+.ipynb_checkpoints/
