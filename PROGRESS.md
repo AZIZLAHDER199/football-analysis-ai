@@ -85,3 +85,27 @@ Resumed from 490d9b3. Do not rerun training, recreate the studio or overwrite ou
 * PASS / limitation · Frozen clean detections still give 30 IDs, median 149, 48/48 sparse identity matches. TV fell from 80 IDs to 56, median 13 to 16. Identity matches rose from 26 to 28 of 36, switches fell from 7/27 to 3/26 transitions, total point matches fell from 33 to 32. 32/32 matched kit labels agreed. Tuning set, no whole-match claim. See outputs/validation/retrack/field and outputs/logs/track_field.log. Original videos and the already running upload use the earlier tracker. The two new motion tests passed in 4.53 s after repairing a featureless-frame failure. See outputs/logs/unit_motion_fixed.log.
 * studio/shots.js preserves playback position while toggling probabilities. tests/browser.cjs covers this case. studio/studio.js and tests/soak.cjs distinguish paused, measured and inferred frames. README.md now explains launch, source terms and operation.
 * Next step after a restart. Read outputs/validation/broadcast.json and outputs/studio/9e4a7f0733df/status.json first. If the worker is still running, let it finish. If the test was interrupted before verification, run `.venv\Scripts\python.exe tests/accept_broadcast.py` to reconnect to the same job. Then run pytest, the browser check with ONZE_EXPORT=1, and tests/run_browser.py --tv --soak 905 sequentially. Inspect logs and verify the movie with ffprobe. Check only the original football11n.zip in Downloads, run app.compare --deploy when available. Launch .\Lancer.cmd. No retraining. Monitor the active Codex five-hour and weekly quota. At 5% remaining for either, save and stop.
+
+## Safe stop • 19 December 2026, 14h13 UTC
+
+Supersedes earlier pending tasks. At the final check Codex reported 4% five-hour and 43% weekly. No new tests started after the stop instruction. Studio opened in Brave via .\Lancer.cmd and the local health endpoint responded.
+
+* PASS · Existing 120 s broadcast job 9e4a7f0733df finished, exit 0, all built-in integrity checks passed. 3,000 H.264 frames, 444 main and 156 paused samples, 269 calibrated main samples, 199 IDs, median 17, zero exported team changes, 101 ball samples (22.748%), no shot triggers. No claim of shot accuracy. This job predates c0744b1 tracking changes. Results in outputs/studio/9e4a7f0733df, manifest outputs/validation/broadcast.json, log outputs/logs/broadcast_full.log. Do not reprocess.
+* PASS · Download received in Downloads/gzaz, 14,121,407 bytes, SHA-256 7e7404d978ff6719c78e003f0e68ed2e4fd27f5b3fc9f0a987f1b71c0e1babff matches Colab. NOT TESTED · Model comparison and deployment.
+
+### Resume in PowerShell after the user resumes development
+
+Run these one at a time. Check outputs/training/football11n/comparison.json and deployment.json after the first command. Never restart Colab training. Keep the current fallback if rejected.
+
+```powershell
+Set-Location 'C:\Users\lenovo\Desktop\football_analysis'
+.\.venv\Scripts\python.exe -u -m app.compare "$env:USERPROFILE\Downloads\gzaz\football11n.zip" --deploy *> outputs/logs/compare65.log
+.\.venv\Scripts\python.exe -m pytest -q
+$env:ONZE_EXPORT='1'
+.\.venv\Scripts\python.exe tests/run_browser.py
+ffprobe -v error -count_frames -show_entries stream=codec_name,nb_read_frames,duration outputs/validation/browser/verified-clip.mp4
+.\.venv\Scripts\python.exe tests/run_browser.py --tv --soak 905
+.\Lancer.cmd
+```
+
+Then score broadcast pauses and shot misses against visual annotations, check live metrics with the accepted model, and finish the report. Preserve the original proof and existing 905 s fixed-camera stream evidence.
