@@ -2,6 +2,7 @@
 import asyncio
 import json
 import time
+import math
 from collections import Counter,defaultdict
 from pathlib import Path
 
@@ -12,53 +13,74 @@ from fastapi import WebSocket,WebSocketDisconnect
 from app.analysis import Ball,shape
 from app.calibration import Calibration,manual
 from app.detector import Detector
+from app.deployment import settings
 from app.identity import IdentityTracker
-from new_functions.shot_filter import classify_frame
+from app.gate import FrameGate
+from app.live_pitch import LivePitch
 
 
 def lightweight():
-    model=Path("models/football11n.onnx")
-    if model.exists() and Path("models/football11n.validated").exists():
-        return str(model)
-    model=Path("models/yolo11n.onnx")
-    return str(model if model.exists() else Path("models/yolo11n.pt"))
+    return settings()["file"]
 
 
 class LiveEngine:
     def __init__(self,mode="fixed",points=None,source=None):
         self.mode=mode
         self.points=points
-        self.model=Detector(source or lightweight(),640,.23,.16,threads=2)
+        config=settings()
+        self.model=Detector(source or config["file"],config["input_size"],config["threshold"],
+                            config["ball_threshold"],threads=2)
         self.tracker=IdentityTracker()
         from app.team_classifier import TeamClassifier
         self.kits=TeamClassifier()
         self.teams=defaultdict(Counter)
         self.labels={}
+        self.segments=Counter()
         self.ball=Ball()
         self.prev={}
         self.cal=None
-        self.hold=0
+        self.gate=FrameGate(mode=="tv")
+        self.pitch=LivePitch() if mode=="tv" else None
+        self.size=None
         self.count=0
         self.last=None
+
+    def close(self):
+        if self.pitch:self.pitch.close()
 
     def process(self,image,t):
         h,w=image.shape[:2]
         begin=time.perf_counter()
+        if self.size!=(w,h) or self.last is not None and (t<=self.last or t-self.last>1.5):
+            self.prev.clear()
+            self.ball=Ball()
+            self.tracker.previous=None
+            self.tracker.states.clear()
+            if self.pitch:self.pitch.reset()
+            if self.size is not None and self.size!=(w,h):
+                self.cal=None
+                self.points=None
+            self.size=(w,h)
+        self.last=t
         if self.cal is None:
             self.cal=manual(self.points,(h,w)) if self.points and self.mode=="fixed" else Calibration()
         cal=self.cal
-        raw=self.tracker.unique_people(self.model(image))
+        gate=self.gate.classify(image,t)
+        inferred=gate['label']=="main"
+        raw=self.tracker.unique_people(self.model(image)) if inferred else []
         players=[obj for obj in raw if obj['class']!="ball"]
-        gate=classify_frame(image,[p['bbox'] for p in players],min_pitch_fraction=.25,check_var_banner=self.mode=="tv")
-        if gate.get("top_banner"): self.hold=t+5.5
-        paused=gate['label']!="main" or t<self.hold
+        if players and np.median([p["bbox"][3]-p["bbox"][1] for p in players])/h>self.gate.options.get("max_median_height_frac",.45):
+            gate.update(label="replay_or_closeup",reason="closeup_people")
+        paused=gate['label']!="main"
         people=[]
         ball=None
         if paused:
+            if self.pitch:self.pitch.reset()
             self.prev.clear()
             self.tracker.previous=None
             self.ball=Ball()
         else:
+            if self.pitch:cal=self.pitch.update(t,image,players)
             self.kits.assign(image,players)
             self.tracker.update(image,players)
             updated={}
@@ -72,6 +94,9 @@ class LiveEngine:
                 p["team"]=self.labels.get(key,0)
                 last=self.prev.get(key)
                 p["safe"]=bool(key in self.tracker.confirmed and last and .001<t-last[0]<.6 and p["confidence"]>.5)
+                if not last or not .001<t-last[0]<.6:
+                    self.segments[key]+=1
+                p["segment"]=self.segments[key]
                 p["velocity"]=[0,0]
                 x,y,r,b=p["bbox"]
                 center=np.array([(x+r)/2,b])
@@ -80,13 +105,23 @@ class LiveEngine:
                     if np.linalg.norm(v)<w*.45:
                         p["velocity"]=v.tolist()
                     else: p["safe"]=False
+                if last and math.dist(last[1],center)>1.5*max(1,b-y):
+                    p["safe"]=False
+                    self.segments[key]+=1
+                    p["segment"]=self.segments[key]
                 p["world"]=cal.point(center)
                 updated[key]=(t,center)
                 people.append(p)
             self.prev=updated
             ball=self.ball.update(t,[o for o in raw if o["class"]=="ball"],cal,people,w)
         self.count+=1
-        return dict(t=t,pause=paused,people=people,shape=shape(people),cal=cal.as_dict(),ball=ball,
+        if self.count%100==0:
+            keep=set(self.tracker.states)
+            for table in (self.teams,self.labels,self.segments,self.tracker.history):
+                for k in list(table):
+                    if k not in keep:table.pop(k)
+            self.tracker.confirmed.intersection_update(keep)
+        return dict(t=t,pause=paused,inferred=inferred,reason=gate["reason"],people=people,shape=shape(people),cal=cal.as_dict(),ball=ball,
                     width=w,height=h,inference_ms=round(1000*(time.perf_counter()-begin),1),
                     model=Path(self.model.path).name,generic=self.model.generic,provider=self.model.provider)
 
@@ -130,6 +165,7 @@ async def stream(ws: WebSocket):
             result.update(stamp=stamp,dropped=dropped)
             await ws.send_json(result)
     tasks=[]
+    engine=None
     try:
         cfg=await ws.receive_json()
         engine=await asyncio.to_thread(LiveEngine,cfg.get("mode"),cfg.get("points"))
@@ -144,3 +180,4 @@ async def stream(ws: WebSocket):
     finally:
         for task in tasks: task.cancel()
         await asyncio.gather(*tasks,return_exceptions=True)
+        if engine is not None:engine.close()

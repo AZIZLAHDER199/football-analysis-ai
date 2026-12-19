@@ -11,6 +11,8 @@ import cv2
 import numpy as np
 
 from app.calibration import Calibration, DynamicPitch, manual, project
+from app.goal import estimate as goal_estimate
+from app.tactics import Timeline
 from new_functions.team_shape import shape_by_team
 
 
@@ -26,6 +28,8 @@ class Ball:
         self.last=-1
         self.pos=None
         self.velocity=np.zeros(2)
+        self.fired=-10.
+        self.context=[]
 
     def update(self,t,candidates,cal,people,scale):
         gap=t-self.last
@@ -55,6 +59,8 @@ class Ball:
         if world is None or obj["confidence"]<.35:
             self.seen.clear()
             return result
+        context=self.context
+        self.context=people
         self.seen.append((t,np.array(world)))
         if len(self.seen)<3:
             return result
@@ -64,18 +70,30 @@ class Ball:
         old=(p1-p0)/(t1-t0)
         v=(p2-p1)/(t2-t1)
         speed=np.linalg.norm(v)
-        if not 12<=speed<=43 or abs(v[0])<9 or speed-np.linalg.norm(old)<3:
+        if not 11<=speed<=43 or abs(v[0])<8 or cal.score<.7 or t-self.fired<1.2:
             return result
         goal=105 if v[0]>0 else 0
         dt=(goal-p2[0])/v[0]
-        if not 0<dt<=2 or abs(goal-p2[0])>36:
+        # Attacking crosses and long clearances can be fast. Require a central
+        # approach and a change of velocity. A close-range header can redirect
+        # the incoming ball without increasing the scalar speed.
+        delta=speed-np.linalg.norm(old)
+        redirect=(abs(goal-p1[0])<12 and abs(p1[1]-34)<10 and np.linalg.norm(old)>=8 and
+                  np.dot(v,old)<.82*speed*np.linalg.norm(old))
+        drive=speed>=16 and delta>=3 and abs(p2[1]-34)<13 and abs(p1[1]-34)<16
+        if not (drive or redirect) or not 0<dt<=2 or abs(goal-p2[0])>36:
             return result
         miss=abs(p2[1]+v[1]*dt-34)
         if miss>13:
             return result
+        nearest=sorted((math.dist(p1,p["world"]),p.get("team") or 0) for p in context
+                       if p.get("world") and p["class"]=="player")
+        attacking=nearest[0][1] if nearest and nearest[0][0]<3.5 else None
         blockers=[]
         for player in people:
             if player.get("world") is None or player["class"]=="referee":
+                continue
+            if attacking and player.get('team')==attacking and player["class"]=="player":
                 continue
             d=np.array(player["world"])-p2
             along=np.dot(v,d)/speed**2
@@ -86,7 +104,10 @@ class Ball:
             side="yellow"
         end=project(np.linalg.inv(cal.H),[p2+v*min(dt,.6)])[0]
         if np.isfinite(end).all():
-            result["shot"]=dict(end=end.tolist(),color=side,probability=None,blocked=bool(blockers))
+            self.fired=t
+            band=goal_estimate(p1,goal,context,cal,speed,v)
+            result["shot"]=dict(end=end.tolist(),color=side,probability=band,blocked=bool(blockers),
+                                speed_m_s=round(float(speed),1),toward=int(goal))
         return result
 
 
@@ -136,9 +157,12 @@ def build(video,source,dest,points=None,tv=True):
     at,group=next(tracks,(-1,[]))
     ball=Ball()
     prev={}
+    timeline=Timeline()
+    segments=Counter()
     metrics=defaultdict(lambda:dict(seconds=0.,metres=0.,valid_s=0.,zones=[0]*12))
     intervals=[]
     count=valid=shots=0
+    last_shot=-10.0
     records=[]
     chunk=0
     active=0.
@@ -149,7 +173,7 @@ def build(video,source,dest,points=None,tv=True):
     frame_step=stats["step_frames"]/fps
     with (dest/"positions.csv").open("w",encoding="utf8",newline="") as file:
         out=csv.writer(file)
-        out.writerow(["time_s","track_id","team","class","x_m","y_m","speed_m_s","identity_continuous"])
+        out.writerow(["time_s","track_id","team","class","x_m","y_m","speed_m_s","identity_continuous","segment"])
         for info in stats["detections_per_frame"]:
             n=info["frame"]
             t=n/fps
@@ -207,20 +231,29 @@ def build(video,source,dest,points=None,tv=True):
                             p["speed"]=round(dist/elapsed,2)
                             row["metres"]+=dist
                             row["valid_s"]+=elapsed
-                p["safe"]=bool(continuous and p["confidence"]>=.48 and p["class"]!="referee")
+                if not continuous or (previous and old["team"] and p["team"] and old["team"]!=p["team"]):
+                    segments[key]+=1
+                p["segment"]=segments[key]
+                p["safe"]=bool(continuous and p["confidence"]>=.48 and p["class"]!="referee"
+                              and (not old["team"] or not p["team"] or old["team"]==p["team"]))
                 if p["world"]:
                     xx,yy=p["world"]
                     row["zones"][min(2,int(yy*3/68))*4+min(3,int(xx*4/105))]+=1
                 prev[key]=(t,p,foot)
-                out.writerow([round(t,3),key,p["team"],p["class"],*(p["world"] or ["",""]),p["speed"],int(p["safe"])])
+                out.writerow([round(t,3),key,p["team"],p["class"],*(p["world"] or ["",""]),p["speed"],int(p["safe"]),p["segment"]])
             balls=[p for p in objects if p["class"]=="ball"]
             gap=0 if balls else gap+dt
             longest=max(longest,gap)
             tracked=ball.update(t,balls,cal,people,w)
+            if tracked and tracked.get("shot") and t-last_shot<1.2:
+                tracked.pop("shot")
             if tracked and tracked.get("shot"):
+                last_shot=t
                 shots+=1
                 intervals.append(round(t,2))
-            records.append(dict(t=t,pause=False,people=people,ball=tracked,shape=shape(people),cal=cal.as_dict()))
+            measured=shape(people)
+            timeline.add(t,dt,cal,people,tracked,measured)
+            records.append(dict(t=t,pause=False,people=people,ball=tracked,shape=measured,cal=cal.as_dict()))
     cap.release()
     save(dest/f"sample-{chunk}.json",records)
     raw_export(source,dest)
@@ -230,6 +263,8 @@ def build(video,source,dest,points=None,tv=True):
     summary.update(fps=fps,width=w,height=h,active_s=round(active,2),longest_loss=round(longest,2),
                    calibrated=valid,main=count,paused=skipped,players=metrics,shot_times=intervals,
                    chunk_count=chunk+1,manual=points or [],mode="tv" if tv else "fixed")
+    summary.update(timeline.finish(stats))
+    summary.update(schema=2,source_processing_s=stats.get("inference_and_pipeline_seconds_per_minute"))
     save(dest/"summary.json",summary)
     return summary
 

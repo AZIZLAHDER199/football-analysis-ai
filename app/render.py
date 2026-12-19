@@ -85,6 +85,7 @@ def render(pipeline, source, output, fps, width, height, count, samples, teams, 
                 if not valid and writer.poll() is None:
                     writer.terminate()
                     writer.wait()
+            if getattr(pipeline,"render_progress",None):pipeline.render_progress(end/count)
             print(f"Vidéo {end/count:.0%}", flush=True)
     finally:
         cap.release()

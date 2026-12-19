@@ -66,6 +66,7 @@ def main():
         src=studio.OUT
         studio.OUT=dest=Path(td)
         for key in studio.DEMOS:
+            if not (src/key).is_dir():continue
             (dest/key).mkdir()
             for f in (src/key).glob("*"):
                 if f.suffix in (".csv",".json") and f.name!="roster.json":

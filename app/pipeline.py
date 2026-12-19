@@ -1,4 +1,5 @@
 import csv
+import os
 import json
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ from app.checkpoint import DetectionCache
 from app.identity import IdentityTracker
 from app.render import render
 from app.team_classifier import TeamClassifier
-from new_functions.shot_filter import classify_frame
+from app.gate import FrameGate
 
 
 CLASS_COLORS = {
@@ -57,6 +58,7 @@ class Pipeline:
         else:
             self.model = YOLO(self.model_config["file"])
         self.device = 0 if torch.cuda.is_available() else "cpu"
+        if self.device=="cpu":torch.set_num_threads(max(1,min(4,int(os.getenv("ONZE_CPU_THREADS","3")))))
         self._reset()
 
     def _reset(self):
@@ -172,7 +174,7 @@ class Pipeline:
             "-f", "rawvideo", "-pixel_format", "bgr24",
             "-video_size", f"{width}x{height}", "-framerate", str(fps),
             "-i", "pipe:0", "-an", "-c:v", "libx264", "-preset", "veryfast",
-            "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            "-threads", "2", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             str(path),
         ]
         return subprocess.Popen(
@@ -219,7 +221,7 @@ class Pipeline:
         team_votes: dict[int, Counter] = {}
         track_lengths: Counter = Counter()
         started = time.perf_counter()
-        var_replay_until = -1.0
+        gate = FrameGate(getattr(self,"tv",True))
 
         try:
             while True:
@@ -240,14 +242,7 @@ class Pipeline:
                         item["bbox"] for item in detections
                         if item["class"] in TEAM_CLASSES
                     ]
-                    shot = classify_frame(frame, players, min_pitch_fraction=0.25)
-                    if shot.get("top_banner"):
-                        var_replay_until = max(var_replay_until, time_s + 5.5)
-                    if time_s <= var_replay_until:
-                        shot["label"] = "replay_or_closeup"
-                        shot["var_banner_hold"] = True
-                        if not shot["var_banner_detected"]:
-                            shot["reason"] = "banner_hold"
+                    shot = gate.classify(frame,time_s,players)
                     shot["time_s"] = round(time_s, 3)
                     shot["frame"] = frame_index
                     if shot["label"] != "main":

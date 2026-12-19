@@ -44,6 +44,20 @@ async function check(){
       await btn.click();
     }
     report('Eleven immediate display toggles');
+    if(await page.locator('#reviewShots').isVisible()){
+      await page.click('#reviewShots');
+      await page.waitForFunction(()=>document.querySelector('#example').options.length>0);
+      assert.equal(await page.locator('#example option').count(),27);
+      await shot('shots');
+      await page.click('#showChance');
+      assert(!(await page.locator('#evidence').textContent()).includes('%'));
+      await page.click('#showExample');
+      await page.click('#replayEvent');
+      await page.waitForFunction(()=>+document.querySelector('#shotSeek').value<15);
+      await page.click('#freeze');
+      assert.equal(await page.locator('#shotSeek').inputValue(),'15');
+      await page.click('#close');report('Labelled shots, uncertainty, replay, arrow and probability controls');
+    }
     await page.click('#toggle-heat');await page.click('#toggle-trails');await shot('tactics');
     const prior=await page.evaluate(()=>roster);
     restore=async()=>{const resp=await page.request.put(url+'/api/match/clean/roster',{data:prior});assert(resp.ok())};
@@ -51,6 +65,9 @@ async function check(){
     await page.click('[data-tab="team"]');
     await page.selectOption('#assign',String(id));
     await page.fill('#name','Essai technique');await page.fill('#number','11');
+    await page.fill('#home','Collectif 1');
+    await page.fill('#away','Collectif 2');
+    await page.fill('#kit1','#86bbff');
     await page.click('#apply');
     await page.waitForFunction(id=>roster.players[id]?.name==='Essai technique',id);
     assert.match(await page.evaluate(id=>label(current.people.find(p=>p.id===id)),id),/Essai technique/);
@@ -58,6 +75,8 @@ async function check(){
     await page.click('#toggle-names');
     assert.doesNotMatch(await page.evaluate(id=>label({id,safe:true}),id),/Essai technique/);
     await page.click('#toggle-names');
+    assert.equal(await page.evaluate(()=>colors[1]),'#86bbff');
+    assert.equal(await page.evaluate(id=>label({id,safe:true,segment:3000}),id),'#'+id);
     await shot('roster');
     const result=await page.request.get(url+'/api/match/clean');
     assert.equal((await result.json()).roster.players[id].number,'11');
@@ -68,6 +87,14 @@ async function check(){
       assert(res.ok(),file);
       assert((await res.body()).length>50);
       if(file==='rapport.html')assert((await res.text()).includes('Essai technique'));
+    }
+    if(process.env.ONZE_EXPORT==='1'){
+      await page.click('#clip');
+      await page.waitForSelector('#filmLink',{timeout:160000});
+      const video=await page.request.get(url+await page.locator('#filmLink').getAttribute('href'));
+      assert(video.ok());
+      fs.writeFileSync(path.join(root,'verified-clip.mp4'),await video.body());
+      report('Custom ten-second player video export');
     }
     await page.click('#close');
     await restore();restore=null;
