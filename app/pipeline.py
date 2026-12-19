@@ -222,6 +222,7 @@ class Pipeline:
         track_lengths: Counter = Counter()
         started = time.perf_counter()
         gate = FrameGate(getattr(self,"tv",True))
+        removed_off_field = 0
 
         try:
             while True:
@@ -261,6 +262,11 @@ class Pipeline:
                         }
 
                     if label == "main":
+                        if getattr(self, "tv", False):
+                            before = len(detections)
+                            detections = self.identity.on_field(frame, detections)
+                            removed_off_field += before - len(detections)
+                            players = [o["bbox"] for o in detections if o["class"] in TEAM_CLASSES]
                         self.team_classifier.assign(frame, detections)
                         self._track(detections)
                         tracked = [item for item in detections if item["class"] in TRACKED_CLASSES]
@@ -272,7 +278,7 @@ class Pipeline:
                         ))
                         cluster_sizes.append(self.team_classifier.last_cluster_sizes)
                     else:
-                        self.identity.previous = None
+                        self.identity.cut()
                         tracked = []
 
                     detection_counts.append({
@@ -387,6 +393,7 @@ class Pipeline:
             "raw_team_label_changes": raw_changes,
             "unconfirmed_observations": rejected,
             "duplicates_suppressed": self.identity.duplicates,
+            "field_filter_removed": removed_off_field,
             "candidate_ids": self.identity.next_id - 1,
             "raw_byte_ids": len(self.identity.byte_ids),
             "var_banner_samples": sum(s["var_banner_detected"] for s in replay_samples),

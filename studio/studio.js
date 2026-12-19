@@ -806,7 +806,7 @@ async function startLive(mode,source){
     if(count!==tracks.size)selectors();
     pushTime(session.results,now);if(r.inferred)pushTime(session.inferred,now);draw(true);
     session.delay=performance.now()-r.stamp;
-    document.dispatchEvent(new CustomEvent('onze:sample',{detail:{t:performance.now(),stamp:r.stamp,ms:r.inference_ms,delay:session.delay,people:r.people.length,paused:r.pause,ball:!!r.ball,bytes:session.ws.bufferedAmount,in_flight:session.pending.length,input:rate(fpsTimes),processed:rate(session.results),model:r.model,dropped:r.dropped,source:session.network?.count,skipped:session.network?.dropped}}));
+    document.dispatchEvent(new CustomEvent('onze:sample',{detail:{t:performance.now(),stamp:r.stamp,ms:r.inference_ms,delay:session.delay,people:r.people.length,paused:r.pause,calibrated:r.cal.valid,inferred:r.inferred,measuredBall:!!r.ball&&!r.ball.predicted,ball:!!r.ball,bytes:session.ws.bufferedAmount,in_flight:session.pending.length,input:rate(fpsTimes),processed:rate(session.results),model:r.model,dropped:r.dropped,source:session.network?.count,skipped:session.network?.dropped}}));
     $('dimension').textContent=r.width+' × '+r.height;
   };
 }

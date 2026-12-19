@@ -54,8 +54,7 @@ class LiveEngine:
         if self.size!=(w,h) or self.last is not None and (t<=self.last or t-self.last>1.5):
             self.prev.clear()
             self.ball=Ball()
-            self.tracker.previous=None
-            self.tracker.states.clear()
+            self.tracker.cut()
             if self.pitch:self.pitch.reset()
             if self.size is not None and self.size!=(w,h):
                 self.cal=None
@@ -77,10 +76,12 @@ class LiveEngine:
         if paused:
             if self.pitch:self.pitch.reset()
             self.prev.clear()
-            self.tracker.previous=None
+            self.tracker.cut()
             self.ball=Ball()
         else:
-            if self.pitch:cal=self.pitch.update(t,image,players)
+            if self.pitch:
+                players=self.tracker.on_field(image,players)
+                cal=self.pitch.update(t,image,players)
             self.kits.assign(image,players)
             self.tracker.update(image,players)
             updated={}

@@ -39,6 +39,8 @@ async function test(){
       requestAnimationFrame(t=>window.collect({...start,toPaint:performance.now()-start.stamp,sourceStamped:live?.network?.sourceTime!=null}));
     }));
     await page.click('#camera');await page.selectOption('#liveSource','network');
+    const mode=process.env.ONZE_TEST_MODE||'fixed';
+    await page.selectOption('#mode',mode);
     await page.fill('#streamURL',url+'/fixture.mjpg');
     await page.click('#go');
     await page.waitForFunction(()=>live?.frame!=null,null,{timeout:90000});
@@ -49,7 +51,9 @@ async function test(){
     const first=results[0],end=results.at(-1),seconds=(end.t-first.t)/1000;
     const summary={
       started:new Date(start),source:'HTTP MJPEG localhost · replayed real footage, paced at 12 fps',model:end.model,
-      duration_s:seconds,count:results.length,received:end.source-first.source,analysed_fps:(results.length-1)/seconds,
+      mode,duration_s:seconds,count:results.length,received:end.source-first.source,analysed_fps:(results.length-1)/seconds,
+      inference_hz:results.slice(1).filter(r=>r.inferred).length/seconds,paused:results.filter(r=>r.paused).length,
+      calibrated:results.filter(r=>r.calibrated).length,measured_balls:results.filter(r=>r.measuredBall).length,
       input_fps:(end.source-first.source)/seconds,dropped_server:end.dropped,dropped_decode:end.skipped,
       skipped_sampling:end.source-first.source-results.length+1,stamped:results.every(e=>e.sourceStamped),
       detected_people:stats(results.map(r=>r.people)),detected_ball:results.filter(r=>r.ball).length,
@@ -60,6 +64,8 @@ async function test(){
     };
     write('summary',summary);console.log(JSON.stringify(summary));
     assert(summary.duration_s>=duration-1);
+    assert(summary.inference_hz>0&&results.some(r=>r.people>0));
+    if(mode==='tv'&&duration>30)assert(summary.paused>0&&summary.paused<results.length);
     assert(summary.stamped&&summary.ms_capture_to_paint.p95<=5000&&summary.max_pending<=2);
     assert.deepEqual(errors,[]);
   }catch(e){

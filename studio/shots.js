@@ -40,11 +40,7 @@
     clearTimeout(playback);playback=null;
     $('replayEvent').textContent='Revoir ×0,5';
   }
-  function go(i){
-    stop();
-    event=data.events[i];idx=15;
-    $('example').value=i;
-    $('shotSeek').max=event.frames.length-1;
+  function evidence(){
     $('verdict').textContent=kind[event.kind];
     $('verdict').classList.toggle('alert',event.kind!=='matched');
     const b=event.probability;
@@ -52,6 +48,13 @@
       row('Direction',event.correct==null?'—':event.correct?'Correcte':'Erreur'),
       row('Fréquence de but',b&&$('showChance').checked?b.low+'–'+b.high+' %':'—'));
     if(b&&$('showChance').checked)$('evidence').append(row('Tirs comparables',b.support));
+  }
+  function go(i){
+    stop();
+    event=data.events[i];idx=15;
+    $('example').value=i;
+    $('shotSeek').max=event.frames.length-1;
+    evidence();
     paint();
   }
   $('reviewShots').onclick=async()=>{
@@ -67,16 +70,17 @@
   };
   $('example').onchange=e=>go(+e.target.value);
   $('showExample').onchange=paint;
-  $('showChance').onchange=()=>go(+$('example').value);
+  $('showChance').onchange=()=>{evidence();paint()};
   $('shotSeek').oninput=e=>{stop();idx=+e.target.value;paint()};
   $('freeze').onclick=()=>{stop();idx=15;paint()};
   $('dialog').addEventListener('close',stop);
   $('replayEvent').onclick=()=>{
     if(playback){stop();return}
     idx=0;$('replayEvent').textContent='Pause';
-    const next=()=>{
-      if(!$('dialog').open||idx>=event.frames.length){stop();idx=15;paint();return}
-      paint();playback=setTimeout(next,idx===15?1400:400);idx++;
+    const next=(index=0)=>{
+      if(!$('dialog').open||index>=event.frames.length){stop();idx=15;paint();return}
+      idx=index;
+      paint();playback=setTimeout(()=>next(index+1),idx===15?1400:400);
     };
     next();
   };

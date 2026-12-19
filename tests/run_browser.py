@@ -21,7 +21,7 @@ from app import studio
 
 def mjpeg():
     # No video buffering. Replay the original input through a real paced HTTP socket.
-    cap=cv2.VideoCapture(str(studio.video('clean')))
+    cap=cv2.VideoCapture(str(studio.video('tv' if '--tv' in sys.argv else 'clean')))
     fps=cap.get(cv2.CAP_PROP_FPS)
     if fps<=0: raise ValueError("Sample missing")
     try:
@@ -55,6 +55,7 @@ def main():
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     cv2.setNumThreads(1)
     soak="--soak" in sys.argv
+    os.environ["ONZE_TEST_MODE"]="tv" if "--tv" in sys.argv else "fixed"
     if soak:
         from fastapi.routing import APIRoute
         def fixture():

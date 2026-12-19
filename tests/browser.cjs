@@ -54,6 +54,8 @@ async function check(){
       await page.click('#showExample');
       await page.click('#replayEvent');
       await page.waitForFunction(()=>+document.querySelector('#shotSeek').value<15);
+      await page.click('#showChance');
+      assert(+await page.locator('#shotSeek').inputValue()<15);
       await page.click('#freeze');
       assert.equal(await page.locator('#shotSeek').inputValue(),'15');
       await page.click('#close');report('Labelled shots, uncertainty, replay, arrow and probability controls');

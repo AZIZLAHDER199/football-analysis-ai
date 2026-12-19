@@ -172,3 +172,31 @@ def test_report_escapes_private_roster():
     content=report(s,{"home":"<script>alert(0)</script>","away":"Test","players":{}})
     assert "<script>" not in content
     assert "Possession masquée" in content and "Aucun signal" in content
+
+def test_pan_seed_avoids_cross_cut_identity():
+    from app.identity import IdentityTracker
+    from app.motion import pan_seed
+    tracker=IdentityTracker()
+    frame=np.zeros((360,640,3),np.uint8)
+    def people(dx):
+        return [dict(bbox=[x+dx,100+i*10,x+dx+15,140+i*10],shirt=[30,i*12,32],confidence=.88,
+                     **{"class":"player"}) for i,x in enumerate([31,125,172,280,351,466])]
+    first=people(0)
+    tracker.update(frame,first)
+    other=people(90)
+    np.testing.assert_allclose(pan_seed(list(tracker.states.values()),other,640),[90.,0.])
+    tracker.update(frame,other)
+    assert [p["track_id"] for p in other]==[p["track_id"] for p in first]
+    tracker.cut()
+    fresh=people(90)
+    tracker.update(frame,fresh)
+    assert not {p["track_id"] for p in other}&{p["track_id"] for p in fresh}
+
+
+def test_field_filter_preserves_raw_ball_and_full_bodies():
+    from app.identity import IdentityTracker
+    frame=np.full((360,640,3),(46,149,62),np.uint8)
+    full=[{"class":"player","bbox":[x,176,x+20,220]} for x in range(5,600,60)]
+    partial={"class":"player","bbox":[70,190,80,200]}
+    ball={"class":"ball","bbox":[30,100,34,104]}
+    assert IdentityTracker().on_field(frame,full+[partial,ball])==full+[ball]

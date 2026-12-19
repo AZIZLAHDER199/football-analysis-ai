@@ -2,9 +2,43 @@
 
 Base code by Abdullah Tarek, used with permission, adapted and extended by Abdelaziz Lahder.
 
-Local offline backend for broadcast clips. See [pre-flight and roadmap](PREFLIGHT.md) and [measured progress](PROGRESS.md). The original repository is preserved in original/. Use app.run_pipeline for new work. The legacy main.py is specific to one clip.
+## Ouvrir le studio Onze
 
-## Current commands
+Sur ce PC, dans PowerShell, exécuter la commande suivante. Le lanceur démarre le serveur local et ouvre la page dans le navigateur par défaut.
+
+```powershell
+Set-Location 'C:\Users\lenovo\Desktop\football_analysis'
+.\Lancer.cmd
+```
+
+Adresse locale [127.0.0.1:8765](http://127.0.0.1:8765/). Laisser la console ouverte. Ctrl+C arrête le serveur. Un second lancement réutilise le serveur s’il répond. On peut aussi lancer `.venv\Scripts\python.exe -m app.studio --open`. Serveur FastAPI réservé à la machine locale. Le navigateur dessine les calques sans relancer la détection.
+
+1. Dans **Plan large**, avancer à 4 s et sélectionner un joueur. Dans l’effectif, indiquer nom, numéro et couleurs des équipes puis appliquer. Tester les boutons d’affichage pendant la lecture. Après une rupture de suivi, confirmer à nouveau l’association. Les noms sont saisis par le coach, sans identification biométrique.
+2. Sélectionner une équipe ou une piste. Activer la carte, la chaleur et les traces. Les données métriques exigent une géométrie validée. En caméra fixe, placer au moins cinq correspondances bien réparties entre le terrain et l’image. En mode TV, les repères automatiques sont propagés pendant de courtes périodes. La couverture varie selon le plan.
+3. Dans **Résumé TV**, observer la suspension des statistiques. Utiliser le ralenti VAR et la ligne indicative sans en déduire une décision officielle. Le profil de diffusion est dans `models/broadcast.json`.
+4. Dans **Étude des tirs**, comparer l’annotation à la flèche, masquer la probabilité ou regarder le ralenti. Cette reconstitution emploie les trajectoires de référence Metrica Sports. Les images courantes peuvent ne produire aucune flèche. Le vert indique une direction cadrée estimée, le rouge un écart ou un obstacle et le jaune une incertitude. Une fourchette représente la conversion observée dans un groupe comparable. Elle reste cachée si le contexte manque.
+5. Ouvrir **Exporter**. La vidéo initiale est disponible immédiatement. Le rendu personnalisé utilise les options visibles, le filtre et l’effectif. Le rapport HTML, les CSV, la planche et les JSON restent disponibles séparément. Les MP4 annotés sont muets.
+6. Dans **Quasi-direct**, choisir le fichier pour calculer de nouvelles détections, une caméra, un partage de fenêtre ou une source HTTP MJPEG autorisée par le navigateur. Le mode simulation lit les résultats enregistrés. Les chiffres d’une caméra distante sans horodatage commencent à l’arrivée. Les affectations du direct restent temporaires. Quitter le mode avant de changer de vidéo.
+7. Importer un MP4 ou un extrait YouTube autorisé. Le mode qualité est coûteux sur CPU. Les tâches de fond enregistrent leurs résultats sous `outputs/studio`. Après interruption, choisir le même match et **Reprendre**. Garder la source, le cache SQLite et les morceaux encodés. Pour reprendre un export personnalisé, redemander les mêmes options.
+
+### Modèle spécialisé
+
+Les 65 époques Colab sont terminées. Ne pas relancer l’entraînement. Télécharger le fichier original depuis [Drive](https://drive.google.com/drive/search?q=football11n.zip), dossier `Football_AI/football11n-v1`. Dans le panneau Qualité choisir le ZIP ou lancer la comparaison à partir de Downloads.
+
+```powershell
+.venv\Scripts\python.exe -m app.compare --deploy
+```
+
+L’empreinte attendue est `7e7404d978ff6719c78e003f0e68ed2e4fd27f5b3fc9f0a987f1b71c0e1babff`. Le comparateur contrôle les fichiers, choisit sur 49 images de validation, puis confronte les performances sur 33 images réservées aux références football et généraliste. Seule une décision positive active le modèle rapide à la session suivante. Le modèle qualité reste disponible. Consulter `outputs/training/football11n/comparison.json` et `deployment.json`. En attendant, YOLO11n COCO confond les rôles et manque souvent le ballon.
+
+[Mesures et reprise](PROGRESS.md) · [Préparation](PREFLIGHT.md). Le dépôt conserve les sources. Les modèles lourds, médias et analyses locales sont exclus de Git. Pour une nouvelle installation, utiliser Python 3.12, FFmpeg et ffprobe, recréer .venv puis installer requirements.txt, rétablir les médias et modèles de confiance, produire les deux analyses initiales puis lancer `python -m app.analysis`. Les essais navigateur requièrent Chrome, Node et `npm install --prefix .venv playwright-core`. Le lancement sur ce PC utilise les résultats déjà présents.
+
+### Sources et conditions
+
+* [Metrica Sports](https://github.com/metrica-sports/sample-data) fournit les matchs anonymisés et événements pour valider les trajectoires. [StatsBomb Open Data](https://github.com/statsbomb/open-data) fournit le contexte et les issues des tirs. Conserver l’attribution et respecter les conditions de diffusion, y compris le [logo StatsBomb](https://statsbomb.com/media-pack/) pour la publication de résultats. Les vidéos de diffuseurs restent réservées aux essais locaux autorisés.
+* [Modèle terrain](https://huggingface.co/SzymonKulpinski/football-pitch-detection-onnx) et [Ultralytics](https://github.com/ultralytics/ultralytics) sous AGPL-3.0 selon leurs fiches. Vérifier les droits de redistribution des poids historiques et spécialisés avant partage. Les données locales et les effectifs restent privés.
+
+## Backend commands for a new installation
 
 Run from the repository root in PowerShell with Python 3.12 and FFmpeg plus ffprobe on PATH. Use the supplied models/best.pt and sample videos. For a clean clone see the author's [model](https://drive.google.com/file/d/1DC2kCygbBWUKheQ_9cFziCsYVSRw6axK/view) and [sample](https://drive.google.com/file/d/1t6agoqggZKx6thamUuPAIdN_1zR9v9S_/view) and verify the hashes below before loading. Keep datasets, local media, generated artifacts and weights out of Git.
 
@@ -40,11 +74,7 @@ python tests/check_hour.py
 
 The [public dataset](https://huggingface.co/datasets/martinjolif/football-player-detection) is attributed to Roboflow, CC BY 4.0 according to its data.yaml. The provisional grouped split holds out source 08fd33. Confirm actual match boundaries and club consent before specializing a model. The training smoke test uses four images and has no accuracy purpose. The hour test uses a small generated video and a test detector.
 
-For persistent GPU training use [FootballAI_Colab.ipynb](training/FootballAI_Colab.ipynb) with Drive. Its default run verifies data transfer and epoch recovery. TRAIN_LONG controls the optional 50-epoch experiment. To resume the same run keep the data, settings and run directory unchanged. The local equivalent is `python -m app.train datasets/grouped/data.yaml --run runs/public-nano-v1`. It writes an atomic resume.pt with optimizer state, retains best.pt and skips completed runs. Only load trusted checkpoints.
-
-### Status and limitations
-
-See PROGRESS.md for current numbers and proof paths. The results below are retained for comparison. No calibrated metres, possession, xG, names, shot probabilities, full-match identity accuracy, live operation or dashboard are claimed.
+[Colab notebook](training/FootballAI_Colab.ipynb) and [GPU training code](training/train_gpu.py) are retained for reproducibility. The completed 65-epoch run supersedes earlier smoke-test notes. Read PROGRESS.md before running any training or recovery command. Preserve existing proof directories and use new output paths for experiments.
 
 ---
 

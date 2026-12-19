@@ -10,8 +10,11 @@ def main() -> None:
     parser.add_argument("--registry", default="models/registry.yaml")
     parser.add_argument("--output-dir", default="outputs/run")
     parser.add_argument("--swap-teams", action="store_true")
+    parser.add_argument("--tv", action="store_true", help="Filtrer les fragments et personnes hors terrain du plan TV")
     args = parser.parse_args()
-    stats = Pipeline(args.registry).run(args.input, args.output_dir, swap_teams=args.swap_teams)
+    pipe = Pipeline(args.registry)
+    if args.tv:pipe.tv=True
+    stats = pipe.run(args.input, args.output_dir, swap_teams=args.swap_teams)
     print(json.dumps(stats, indent=2, ensure_ascii=False))
 
 

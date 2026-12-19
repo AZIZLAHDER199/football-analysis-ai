@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
+from app.motion import estimate_motion, pan_seed
 
 
 @dataclass
@@ -19,7 +20,7 @@ class State:
 class IdentityTracker:
     config = dict(memory_samples=60, confirmation_hits=3, confirmation_window=5, containment=0.74, max_cost=1.55,
                   appearance_weight=0.55, size_weight=0.85, byte_bonus=0.27,
-                  velocity_weight=0.55, camera="LK + RANSAC similarity")
+                  velocity_weight=0.55, camera="pan votes + LK + RANSAC similarity")
 
     def __init__(self):
         self.states = {}
@@ -52,22 +53,57 @@ class IdentityTracker:
                 kept.append(item)
         return kept
 
-    def _move_camera(self, frame):
+    def on_field(self, frame, objects):
+        """Suppress tiny split detections and spectators on wide TV shots.
+
+        The size estimate varies with vertical position. Disable the filter
+        without enough bodies or a green pitch under the camera.
+        """
+        people=[o for o in objects if o["class"]!="ball"]
+        if len(people)<9:return objects
+        height,width=frame.shape[:2]
+        boxes=np.asarray([o["bbox"] for o in people])
+        sizes=boxes[:,3]-boxes[:,1]
+        depth=.52+boxes[:,3]/height
+        typical=np.quantile(sizes/depth,.78)
+        if typical<.025*height or typical>.21*height:return objects
+        scale=min(1.,480/width)
+        small=cv2.resize(frame,None,fx=scale,fy=scale)
+        hsv=cv2.cvtColor(small,cv2.COLOR_BGR2HSV)
+        green=cv2.inRange(hsv,(29,33,26),(96,255,255))
+        if cv2.countNonZero(green)<.34*green.size:return objects
+        kept=[]
+        for obj in objects:
+            if obj["class"]=="ball":
+                kept.append(obj)
+                continue
+            x,y,u,v=obj["bbox"]
+            expected=typical*(.52+v/height)
+            if v-y < .64*expected and y>1 and v<height-2:
+                continue
+            a,b=round((x+u)*.5*scale),round(v*scale)
+            r=max(4,round(.45*expected*scale))
+            area=green[max(0,b-r//2):b+r,max(0,a-r):a+r]
+            if area.size and cv2.countNonZero(area)<.16*area.size:
+                continue
+            kept.append(obj)
+        return kept
+
+    def cut(self):
+        """Keep historical IDs for export without associating across edits."""
+        self.previous=None
+        self.states.clear()
+
+    def _move_camera(self, frame, objects):
         scale = min(1., 720 / frame.shape[1])
         gray = cv2.cvtColor(cv2.resize(frame, None, fx=scale, fy=scale), cv2.COLOR_BGR2GRAY)
         previous, self.previous = self.previous, gray
         if previous is None:
             return
-        pts = cv2.goodFeaturesToTrack(previous, 400, 0.01, 10)
-        if pts is None or len(pts) < 12:
-            return
-        new, valid, _ = cv2.calcOpticalFlowPyrLK(previous, gray, pts, None)
-        ok = valid.ravel().astype(bool)
-        if ok.sum() < 12:
-            return
-        affine, mask = cv2.estimateAffinePartial2D(pts[ok]/scale, new[ok]/scale,
-                                                   ransacReprojThreshold=4/scale)
-        if affine is None or mask.sum() < 10 or not 0.85 < affine[0, 0] < 1.15:
+        active = [s for s in self.states.values() if s.last == self.frame-1]
+        seed = pan_seed(active, objects, frame.shape[1])
+        affine = estimate_motion(previous, gray, scale, seed)
+        if affine is None:
             return
         for s in self.states.values():
             s.xy = affine[:, :2] @ s.xy + affine[:, 2]
@@ -79,7 +115,7 @@ class IdentityTracker:
         cfg = self.config
         self.states = {k: v for k, v in self.states.items()
                        if self.frame - v.last <= cfg["memory_samples"]}
-        self._move_camera(frame)
+        self._move_camera(frame, objects)
         if not objects:
             return
         boxes = np.array([o["bbox"] for o in objects])
@@ -104,8 +140,11 @@ class IdentityTracker:
                         - cfg["byte_bonus"] * ((raw >= 0) & (raw == state.raw)))
                 cost[(deviation > 0.8) | (cost > cfg["max_cost"])] = 1e4
                 costs.append(cost)
-            rows, cols = linear_sum_assignment(costs)
-            matches = {j: keys[i] for i, j in zip(rows, cols) if costs[i][j] < 1e4}
+            # Births are allowed in a crowded frame. A mandatory one-to-one
+            # match for a new entrant can dislodge a good existing identity.
+            births = np.full((len(objects),len(objects)),cfg["max_cost"])
+            rows, cols = linear_sum_assignment(np.vstack((costs,births)))
+            matches = {j: keys[i] for i, j in zip(rows, cols) if i<len(keys)}
         for j, item in enumerate(objects):
             if j in matches:
                 key = matches[j]
