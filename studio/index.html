@@ -1,70 +1,589 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/onze.svg" type="image/svg+xml"><title>Onze — Studio tactique</title><link rel="stylesheet" href="/studio.css"></head>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="/onze.svg" type="image/svg+xml">
+  <title>Onze — Studio d’analyse football</title>
+  <link rel="stylesheet" href="/studio.css">
+</head>
 <body>
-<header><div class="brand"><svg viewBox="0 0 42 34"><path d="M12 2h12L12 32H0zm17 0h12L29 32H17z"/></svg>ONZE</div><span class="division">Studio d’analyse</span>
-<div class="spacer"></div><button id="camera" class="sub"><i data-i="cast"></i>Quasi-direct</button><button class="primary" id="open"><i data-i="plus"></i>Nouvelle analyse</button></header>
-<main>
-<div class="matchbar"><select id="library" aria-label="Choisir une analyse"></select><span id="type" class="chip"></span><span id="dimension" class="dim"></span><div class="spacer"></div><button id="reviewShots" class="sub" hidden><i data-i="target"></i>Étude des tirs</button><button id="save" class="sub"><i data-i="download"></i>Exporter</button></div>
-<div id="notice" hidden></div><progress id="jobProgress" max="1" hidden aria-label="Progression de l’analyse"></progress>
-<section class="layout">
-<div class="viewer">
-<div class="surface">
-<div id="stage"><video id="video" preload="auto" playsinline muted></video><canvas id="overlay"></canvas><div class="label" id="pauseLabel" hidden>Plan exclu · analyse en pause</div><div id="liveBadge" hidden></div><div id="trackingMsg" hidden></div></div>
-<div class="transport">
-<div id="seekbox"><div id="segments"></div><input id="seek" aria-label="Position" type="range" value="0" min="0" max="30" step="0.01"></div>
-<div class="line"><button aria-label="Lecture" id="play" class="round"><i data-i="play"></i></button><button title="Reculer de 5 s" id="back"><i data-i="back"></i></button><button title="Avancer de 5 s" id="next"><i data-i="next"></i></button>
-<span id="clock">00:00</span><span class="dim" id="duration"></span><div class="spacer"></div><select aria-label="Vitesse" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
-<button id="lineMode" title="Ligne transversale indicative, sans verdict" hidden>Ligne</button><button id="var" title="Revoir les 10 dernières secondes au ralenti">VAR 10 s</button><button id="full" title="Plein écran"><i data-i="full"></i></button></div>
-</div></div>
-<div class="toolbar card"><div class="line"><h2>Affichage</h2><div class="spacer"></div><button id="reset" class="text">Réinitialiser</button></div><div id="toggles"></div></div>
-<div id="eventsBar" hidden></div><div id="perf" class="metrics"></div>
+<div class="app-shell" id="appShell">
+  <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
+    <div class="sidebar-head">
+      <a class="brand" href="#studio" data-go-view="studio" aria-label="Onze — Accueil du studio">
+        <svg viewBox="0 0 42 34" aria-hidden="true"><path d="M12 2h12L12 32H0zm17 0h12L29 32H17z"/></svg>
+        <span class="brand-text">
+          <strong>ONZE</strong>
+          <small>Football AI</small>
+        </span>
+      </a>
+      <button class="icon-btn sidebar-toggle" id="sidebarToggle" type="button" aria-label="Réduire la barre latérale" title="Réduire / déployer">
+        <i data-i="panelLeft"></i>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Sections">
+      <button type="button" class="nav-item active" data-view="studio" aria-current="page">
+        <i data-i="monitor"></i>
+        <span class="lbl-full">Studio</span><span class="lbl-short">Studio</span>
+      </button>
+      <button type="button" class="nav-item" data-view="import">
+        <i data-i="upload"></i>
+        <span class="lbl-full">Importer &amp; Direct</span><span class="lbl-short">Direct</span>
+      </button>
+      <button type="button" class="nav-item" data-view="team">
+        <i data-i="users"></i>
+        <span class="lbl-full">Effectif</span><span class="lbl-short">Effectif</span>
+      </button>
+      <button type="button" class="nav-item" data-view="tactics">
+        <i data-i="pitch"></i>
+        <span class="lbl-full">Tableau tactique</span><span class="lbl-short">Tactique</span>
+      </button>
+      <button type="button" class="nav-item" data-view="reports">
+        <i data-i="fileText"></i>
+        <span class="lbl-full">Rapports</span><span class="lbl-short">Rapports</span>
+      </button>
+      <button type="button" class="nav-item" data-view="models">
+        <i data-i="cpu"></i>
+        <span class="lbl-full">Modèle</span><span class="lbl-short">Modèle</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="engine-pill" id="sidebarEngineCard">
+        <span class="status-dot" id="hdrStatusDot"></span>
+        <div class="engine-pill-text">
+          <strong id="hdrStatusText">Studio local</strong>
+          <span id="engine">Initialisation…</span>
+        </div>
+      </div>
+      <div class="shortcuts-hint" aria-hidden="true">
+        <span><kbd>Espace</kbd> Lecture</span>
+        <span><kbd>←</kbd><kbd>→</kbd> ±5 s</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-match">
+        <select id="library" aria-label="Choisir une analyse"></select>
+        <span id="type" class="chip"></span>
+        <span id="dimension" class="dim meta-mono"></span>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="telemetry-pills" aria-label="Indicateurs temps réel">
+        <span class="tel-pill" id="telFps" title="Images par seconde (lecture ou entrée)">
+          <span class="tel-label">FPS</span>
+          <strong id="hdrFps">—</strong>
+        </span>
+        <span class="tel-pill" id="telLat" title="Latence de traitement en quasi-direct">
+          <span class="tel-label">Latence</span>
+          <strong id="hdrLatency">—</strong>
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="reviewShots" class="sub" type="button" aria-label="Étude des tirs" hidden><i data-i="target"></i><span>Étude des tirs</span></button>
+        <button id="save" class="sub" type="button" aria-label="Exporter"><i data-i="download"></i><span>Exporter</span></button>
+        <button id="camera" class="sub" type="button" aria-label="Quasi-direct"><i data-i="cast"></i><span>Quasi-direct</span></button>
+        <button class="primary" id="open" type="button" aria-label="Nouvelle analyse"><i data-i="plus"></i><span>Nouvelle analyse</span></button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div id="notice" role="status" hidden></div>
+      <progress id="jobProgress" max="1" hidden aria-label="Progression de l’analyse"></progress>
+
+      <div class="view-mini-bar" id="viewMiniBar" hidden>
+        <div class="line">
+          <span class="status-dot live"></span>
+          <span id="miniBarText">Vidéo chargée en arrière-plan</span>
+        </div>
+        <button type="button" class="sub small" data-go-view="studio"><i data-i="monitor"></i>Retour au studio</button>
+      </div>
+
+      <!-- 1. STUDIO D'ANALYSE INTERACTIF -->
+      <section class="view-pane" id="view-studio" data-view-pane="studio">
+        <div class="studio-grid">
+          <div class="viewer">
+            <div class="surface">
+              <div id="stage">
+                <video id="video" preload="auto" playsinline muted></video>
+                <canvas id="overlay"></canvas>
+                <div class="label" id="pauseLabel" hidden>Plan exclu · analyse en pause</div>
+                <div id="liveBadge" hidden></div>
+                <div class="stage-telemetry" id="stageTelemetry" hidden></div>
+                <div id="trackingMsg" hidden></div>
+                <div class="empty-stage" id="emptyStage" hidden>
+                  <i data-i="film"></i>
+                  <h2>Aucune vidéo active</h2>
+                  <p>Importez un match MP4, un extrait YouTube ou activez le quasi-direct.</p>
+                  <button type="button" class="primary" data-go-view="import">Configurer une source</button>
+                </div>
+              </div>
+
+              <div class="transport">
+                <div id="seekbox">
+                  <div id="segments"></div>
+                  <input id="seek" aria-label="Position" type="range" value="0" min="0" max="30" step="0.01">
+                  <span id="seekHover" class="seek-tooltip" hidden></span>
+                </div>
+                <div class="line transport-controls">
+                  <button aria-label="Lecture" id="play" class="round" type="button"><i data-i="play"></i></button>
+                  <button title="Reculer de 5 s" id="back" type="button" aria-label="Reculer de 5 secondes"><i data-i="back"></i></button>
+                  <button title="Avancer de 5 s" id="next" type="button" aria-label="Avancer de 5 secondes"><i data-i="next"></i></button>
+                  <div class="clock-group">
+                    <span id="clock">00:00</span>
+                    <span class="dim" id="duration">00:00</span>
+                  </div>
+                  <div class="spacer"></div>
+                  <div class="timeline-legend" aria-hidden="true">
+                    <span><i class="dot-pause"></i>Pause</span>
+                    <span><i class="dot-shot"></i>Tir</span>
+                  </div>
+                  <select aria-label="Vitesse" id="speed">
+                    <option value=".25">0,25×</option>
+                    <option value=".5">0,5×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="1.5">1,5×</option>
+                    <option value="2">2×</option>
+                  </select>
+                  <button id="lineMode" type="button" title="Ligne transversale indicative, sans verdict" hidden>Ligne</button>
+                  <button id="var" type="button" title="Revoir les 10 dernières secondes au ralenti">VAR 10 s</button>
+                  <button id="full" type="button" title="Plein écran" aria-label="Plein écran"><i data-i="full"></i></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="toolbar card">
+              <div class="line toolbar-head">
+                <div class="line">
+                  <h2>Calques d’analyse</h2>
+                  <span class="count-badge" id="activeToggleCount">—</span>
+                </div>
+                <div class="spacer"></div>
+                <button id="reset" class="text" type="button">Réinitialiser</button>
+              </div>
+              <div id="toggles" role="group" aria-label="Contrôles d’affichage sur la vidéo"></div>
+            </div>
+
+            <div id="eventsBar" hidden></div>
+
+            <div id="perf" class="metrics card" aria-label="Indicateurs de performance"></div>
+
+            <!-- Panneau de statistiques détaillées dépliable -->
+            <section class="card stats-drawer" id="statsDrawer">
+              <button type="button" class="drawer-header" id="statsDrawerToggle" aria-expanded="false" aria-controls="statsDrawerBody">
+                <span class="line">
+                  <i data-i="barChart"></i>
+                  <strong>Statistiques détaillées</strong>
+                  <span class="drawer-sub" id="drawerSummary">—</span>
+                </span>
+                <span class="drawer-action">
+                  <span id="drawerActionLabel">Déplier</span>
+                  <i data-i="chevronDown"></i>
+                </span>
+              </button>
+              <div class="drawer-body" id="statsDrawerBody" hidden>
+                <div class="drawer-grid" id="drawerContent"></div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="studio-rail card">
+            <nav class="rail-tabs" role="tablist" aria-label="Panneau latéral">
+              <button type="button" data-tab="tactics" class="active" role="tab" aria-selected="true">Tactique</button>
+              <button type="button" data-tab="team" role="tab" aria-selected="false">Effectif</button>
+              <button type="button" data-tab="quality" role="tab" aria-selected="false">Qualité</button>
+            </nav>
+
+            <div class="panel" id="tactics">
+              <div class="line panel-head">
+                <h2>Minimap tactique</h2>
+                <div class="spacer"></div>
+                <button class="text" id="calibrate" type="button"><i data-i="target"></i>Calibrer</button>
+              </div>
+              <div class="filters">
+                <select id="teamFilter" aria-label="Équipe"></select>
+                <select id="player" aria-label="Joueur"></select>
+              </div>
+              <div id="field">
+                <canvas id="map" width="840" height="548"></canvas>
+                <span id="mapHint"></span>
+              </div>
+              <div class="line legend">
+                <span id="a"></span>
+                <span id="b"></span>
+              </div>
+              <div class="signal" id="qualityHint"></div>
+              <div id="possession"></div>
+              <div id="playerData"></div>
+              <h2 class="section-label">Structure collective</h2>
+              <div id="stats"></div>
+              <p class="note" id="statNote"></p>
+            </div>
+
+            <div class="panel" id="team" hidden>
+              <div class="line panel-head">
+                <h2>Effectif du match</h2>
+                <div class="spacer"></div>
+                <button type="button" class="text" data-go-view="team">Vue complète ↗</button>
+              </div>
+              <div class="pair">
+                <label>Équipe A<input id="home" maxlength="45"></label>
+                <label>Équipe B<input id="away" maxlength="45"></label>
+              </div>
+              <div class="pair kit">
+                <label>Couleur A<input id="kit1" value="#38bdf8" type="color"></label>
+                <label>Couleur B<input id="kit2" value="#fb923c" type="color"></label>
+              </div>
+              <label>Piste à associer<select id="assign"></select></label>
+              <div class="pair names">
+                <label>Nom du joueur<input id="name" maxlength="45" placeholder="Nom du joueur"></label>
+                <label>Maillot<input id="number" maxlength="4" inputmode="numeric" placeholder="N°"></label>
+              </div>
+              <div class="line form-actions">
+                <button class="primary" id="apply" type="button">Enregistrer</button>
+                <button class="sub" id="clear" type="button">Dissocier</button>
+              </div>
+              <p class="note">Cliquez sur un joueur dans la vidéo pour sélectionner sa piste. Un nom ne suit que la portion continue sélectionnée. Après une rupture, confirmez-le à nouveau.</p>
+              <div id="roster"></div>
+            </div>
+
+            <div class="panel" id="quality" hidden>
+              <div class="line panel-head">
+                <h2>Qualité de l’analyse</h2>
+                <div class="spacer"></div>
+                <button type="button" class="text" data-go-view="models">Monitoring ↗</button>
+              </div>
+              <div id="details"></div>
+              <details id="modelTools">
+                <summary>Modèle spécialisé (Football11n)</summary>
+                <p id="modelStatus" class="note"></p>
+                <div id="installPanel">
+                  <a class="text driveLink" href="https://drive.google.com/drive/search?q=football11n.zip" target="_blank" rel="noreferrer">Retrouver football11n.zip dans Drive ↗</a>
+                  <label>Archive de l’entraînement terminé<input type="file" id="bundle" accept=".zip"></label>
+                  <button id="verifyModel" class="sub wide" type="button">Vérifier et comparer</button>
+                  <p class="note">L’empreinte SHA-256 et les performances sont contrôlées avant toute activation.</p>
+                </div>
+              </details>
+              <p class="note">Les fourchettes de but sont des fréquences observées sur des tirs comparables (StatsBomb Open Data). Masquées sans gardien visible ou si les indices sont insuffisants.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 2. IMPORT DE MATCH & CONFIGURATION QUASI-DIRECT -->
+      <section class="view-pane" id="view-import" data-view-pane="import" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Importer &amp; Quasi-direct</h1>
+            <p class="page-sub">Ajoutez un enregistrement vidéo, un extrait YouTube ou lancez une capture temps réel.</p>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="card page-card">
+            <div class="line card-title-row">
+              <i data-i="upload"></i>
+              <h2>Importer un match hors ligne</h2>
+            </div>
+            <label class="drop">
+              <span>Choisir une vidéo MP4 locale</span>
+              <small>Traitement H.264 local · sauvegarde SQLite pour reprise</small>
+              <input id="pFile" type="file" accept="video/mp4">
+            </label>
+            <label>Ou lien YouTube public
+              <input id="pLink" placeholder="https://www.youtube.com/watch?v=…">
+            </label>
+            <div class="pair">
+              <label>Début (s)<input id="pStart" type="number" min="0" value="0"></label>
+              <label>Durée (s)<input id="pLength" type="number" min="1" value="120"></label>
+            </div>
+            <div class="pair">
+              <label>Prise de vue
+                <select id="pImportMode">
+                  <option value="tv">Diffusion TV</option>
+                  <option value="fixed">Caméra fixe</option>
+                </select>
+              </label>
+              <label>Modèle
+                <select id="pModel">
+                  <option value="slow">Football · précision hors ligne</option>
+                  <option value="fast">Rapide · aperçu expérimental</option>
+                </select>
+              </label>
+            </div>
+            <button type="button" class="primary wide" id="pImportGo"><i data-i="plus"></i>Lancer l’analyse</button>
+            <p class="error-inline" id="pImportErr" role="alert"></p>
+          </div>
+
+          <div class="card page-card">
+            <div class="line card-title-row">
+              <i data-i="cast"></i>
+              <h2>Configurer un flux quasi-direct</h2>
+            </div>
+            <label>Source en direct
+              <select id="pLiveSource">
+                <option value="camera">Caméra de cet appareil</option>
+                <option value="network">Caméra IP · flux HTTP(S) MJPEG</option>
+                <option value="screen">Partager une fenêtre de diffusion</option>
+                <option value="file">Vidéo actuelle · inférence en temps réel</option>
+                <option value="simulation">Simulation · résultats précalculés</option>
+              </select>
+            </label>
+            <label id="pNetworkOptions" hidden>Adresse du flux HTTP(S)
+              <input id="pStreamURL" type="url" autocomplete="off" placeholder="https://camera.exemple/stream.mjpg">
+              <small class="note-inline">Flux MJPEG sans identifiants avec CORS autorisé pour ce studio.</small>
+            </label>
+            <label>Prise de vue
+              <select id="pLiveMode">
+                <option value="fixed">Caméra fixe</option>
+                <option value="tv">Diffusion TV</option>
+              </select>
+            </label>
+            <p class="note">Les affectations d’effectif restent temporaires en mode direct. La latence affichée mesure le délai réel entre la capture et le rendu.</p>
+            <button type="button" class="primary wide" id="pLiveGo"><i data-i="cast"></i>Démarrer le quasi-direct</button>
+            <p class="error-inline" id="pLiveErr" role="alert"></p>
+          </div>
+        </div>
+
+        <div class="card page-card mt-16">
+          <div class="line card-title-row">
+            <i data-i="film"></i>
+            <h2>Bibliothèque des analyses</h2>
+            <div class="spacer"></div>
+            <button type="button" class="sub small" id="pRefreshLib">Actualiser</button>
+          </div>
+          <div class="library-grid" id="libraryGrid"></div>
+        </div>
+      </section>
+
+      <!-- 3. GESTION DES ÉQUIPES ET JOUEURS -->
+      <section class="view-pane" id="view-team" data-view-pane="team" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Équipes &amp; Joueurs</h1>
+            <p class="page-sub">Identifiez les équipes, associez vos noms et numéros aux pistes continues, et suivez la présence mesurée.</p>
+          </div>
+          <div class="line">
+            <button type="button" class="sub" data-go-view="studio"><i data-i="monitor"></i>Pointer dans la vidéo</button>
+          </div>
+        </div>
+        <div class="two-col team-page-grid">
+          <div class="card page-card">
+            <div class="line card-title-row">
+              <i data-i="users"></i>
+              <h2>Paramètres des équipes</h2>
+            </div>
+            <div class="pair">
+              <label>Nom Équipe A<input id="tHome" maxlength="45"></label>
+              <label>Nom Équipe B<input id="tAway" maxlength="45"></label>
+            </div>
+            <div class="pair kit">
+              <label>Couleur A<input id="tKit1" type="color" value="#38bdf8"></label>
+              <label>Couleur B<input id="tKit2" type="color" value="#fb923c"></label>
+            </div>
+            <button type="button" class="primary wide" id="tSaveTeams">Enregistrer les équipes</button>
+            <div class="divider"></div>
+            <h2>Associer une piste</h2>
+            <label>Piste détectée<select id="tAssign"></select></label>
+            <div class="pair names">
+              <label>Nom du joueur<input id="tName" maxlength="45" placeholder="Ex. Benali"></label>
+              <label>Maillot<input id="tNumber" maxlength="4" inputmode="numeric" placeholder="N°"></label>
+            </div>
+            <div class="line form-actions">
+              <button type="button" class="primary" id="tApply">Enregistrer</button>
+              <button type="button" class="sub" id="tClear">Dissocier</button>
+            </div>
+            <p class="note">Sécurité d’identité : aucune reconnaissance biométrique. Un nom est masqué automatiquement si la piste perd sa continuité.</p>
+          </div>
+
+          <div class="card page-card">
+            <div class="line card-title-row">
+              <h2>Pistes détectées</h2>
+              <div class="spacer"></div>
+              <input id="rosterSearch" type="search" placeholder="Filtrer par ID ou nom…" aria-label="Filtrer les pistes">
+              <select id="rosterFilter" aria-label="Filtrer le statut">
+                <option value="all">Toutes</option>
+                <option value="named">Nommées</option>
+                <option value="unnamed">Non nommées</option>
+              </select>
+            </div>
+            <div class="table-wrap" id="teamTableWrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. TABLEAU TACTIQUE -->
+      <section class="view-pane" id="view-tactics" data-view-pane="tactics" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Tableau tactique</h1>
+            <p class="page-sub">Occupation spatiale, structure collective et étude des tirs à partir des projections calibrées.</p>
+          </div>
+          <div class="line">
+            <select id="dashTeamFilter" aria-label="Filtrer l’équipe sur le tableau tactique"></select>
+            <select id="dashMode" aria-label="Source de la carte thermique">
+              <option value="cumulative">Chaleur cumulée (match)</option>
+              <option value="live">Positions instantanées</option>
+            </select>
+            <button type="button" class="sub" id="dashShotsBtn" hidden><i data-i="target"></i>Étude des tirs</button>
+          </div>
+        </div>
+        <div class="two-col tactics-page-grid">
+          <div class="card page-card">
+            <div class="line card-title-row">
+              <i data-i="pitch"></i>
+              <h2 id="dashPitchTitle">Carte de densité &amp; positions</h2>
+              <div class="spacer"></div>
+              <span class="chip subtle" id="dashCalBadge">—</span>
+            </div>
+            <canvas id="dashPitch" width="840" height="548" class="dash-pitch-canvas"></canvas>
+            <div class="line legend" id="dashLegend"></div>
+            <p class="note" id="dashPitchNote"></p>
+          </div>
+
+          <div class="stack">
+            <div class="card page-card" id="dashPossessionCard"></div>
+            <div class="card page-card" id="dashStructureCard"></div>
+            <div class="card page-card" id="dashZonesCard"></div>
+          </div>
+        </div>
+        <div class="card page-card mt-16" id="dashEventsCard"></div>
+      </section>
+
+      <!-- 5. RAPPORTS & EXPORTS -->
+      <section class="view-pane" id="view-reports" data-view-pane="reports" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Rapports &amp; Exports</h1>
+            <p class="page-sub">Générez une vidéo annotée sur mesure ou téléchargez les données brutes et consolidées.</p>
+          </div>
+        </div>
+        <div id="reportsBody"></div>
+      </section>
+
+      <!-- 6. MODÈLE & PERFORMANCES -->
+      <section class="view-pane" id="view-models" data-view-pane="models" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Modèle &amp; Performances</h1>
+            <p class="page-sub">Diagnostic réel du détecteur, couverture de calibration, qualité du suivi et validation du modèle spécialisé.</p>
+          </div>
+        </div>
+        <div id="modelsBody"></div>
+      </section>
+
+      <footer class="app-footer">
+        <span>ONZE &nbsp;/&nbsp; Studio d’analyse football local</span>
+        <div class="spacer"></div>
+        <span id="footerMeta">Données et effectifs conservés localement</span>
+      </footer>
+    </main>
+  </div>
 </div>
-<aside class="card">
-<nav><button data-tab="tactics" class="active">Tactique</button><button data-tab="team">Effectif</button><button data-tab="quality">Qualité</button></nav>
-<div class="panel" id="tactics">
-<div class="line"><h2>Vue du terrain</h2><div class="spacer"></div><button class="text" id="calibrate"><i data-i="target"></i>Calibrer</button></div>
-<div class="filters"><select id="teamFilter" aria-label="Équipe"></select><select id="player" aria-label="Joueur"></select></div>
-<div id="field"><canvas id="map" width="840" height="548"></canvas><span id="mapHint"></span></div>
-<div class="line legend"><span id="a"></span><span id="b"></span></div>
-<div class="signal" id="qualityHint"></div>
-<div id="possession"></div>
-<div id="playerData"></div>
-<h2>Structure collective</h2>
-<div id="stats"></div>
-<p class="note" id="statNote"></p>
-</div>
-<div class="panel" id="team" hidden>
-<h2>Effectif du match</h2>
-<div class="pair"><label>Équipe A<input id="home" maxlength="45"></label><label>Équipe B<input id="away" maxlength="45"></label></div>
-<div class="pair kit"><label>Couleur A<input id="kit1" value="#68beff" type="color"></label><label>Couleur B<input id="kit2" value="#ffa66a" type="color"></label></div>
-<label>Piste à associer<select id="assign"></select></label>
-<div class="pair names"><label>Nom du joueur<input id="name" maxlength="45" placeholder="Nom du joueur"></label><label>Maillot<input id="number" maxlength="4" inputmode="numeric" placeholder="N°"></label></div>
-<div class="line"><button class="primary" id="apply">Enregistrer</button><button class="sub" id="clear">Dissocier</button></div>
-<p class="note">Cliquez sur un joueur dans la vidéo pour sélectionner sa piste. Un nom ne suit que la portion continue sélectionnée. Après une perte, vérifiez la piste et confirmez-la à nouveau.</p><div id="roster"></div>
-</div>
-<div class="panel" id="quality" hidden><h2>Qualité de l’analyse</h2><div id="details"></div><details id="modelTools"><summary>Modèle spécialisé</summary>
-<p id="modelStatus" class="note"></p>
-<div id="installPanel"><a class="text driveLink" href="https://drive.google.com/drive/search?q=football11n.zip" target="_blank" rel="noreferrer">Retrouver football11n.zip dans Drive ↗</a>
-<label>Archive de l’entraînement terminé<input type="file" id="bundle" accept=".zip"></label><button id="verifyModel" class="sub wide">Vérifier et comparer</button>
-<p class="note">L’empreinte du fichier et les performances sont contrôlées avant toute activation. Aucune reprise de l’entraînement.</p></div></details><p class="note">Les fourchettes de but sont des fréquences observées sur des tirs comparables de StatsBomb Open Data. Elles sont masquées sans gardien visible ou si les indices sont insuffisants.</p><p class="note">Les identifiants peuvent changer après une occultation. Les mesures TV sont des estimations. Un tir potentiel ne constitue ni un verdict ni un xG officiel.</p></div>
-</aside></section>
-<footer>ONZE &nbsp; / &nbsp; Studio local <div class="spacer"></div><span id="engine"></span></footer>
-</main>
-<dialog id="dialog"><div class="line"><h1 id="title"></h1><div class="spacer"></div><button id="close" aria-label="Fermer"><i data-i="close"></i></button></div>
-<div id="importPane" hidden><label class="drop">Choisir une vidéo MP4<input id="file" type="file" accept="video/mp4"></label><label>Ou lien YouTube public<input id="link" placeholder="https://www.youtube.com/watch?v=…"></label><div class="pair"><label>Début (s)<input id="start" type="number" min="0" value="0"></label><label>Durée (s)<input id="length" type="number" min="1" value="120"></label></div><label>Modèle<select id="model"><option value="slow">Football · précision hors ligne</option><option value="fast">Rapide · aperçu expérimental</option></select></label></div>
-<div id="livePane" hidden><label>Source<select id="liveSource"><option value="camera">Caméra de cet appareil</option><option value="network">Caméra IP · flux MJPEG</option><option value="screen">Partager une fenêtre de diffusion</option><option value="file">Vidéo actuelle · inférence en temps réel</option><option value="simulation">Simulation · résultats précalculés</option></select></label><label id="networkOptions" hidden>Adresse du flux HTTP(S)<input id="streamURL" type="url" autocomplete="off" placeholder="https://camera.exemple/stream.mjpg"><span>Flux MJPEG accessible par le navigateur, sans identifiants. Le serveur doit autoriser ce studio via CORS.</span></label><p class="note">La caméra demande votre autorisation. La latence affichée mesure le délai entre la capture et le rendu dans ce navigateur.</p></div>
-<div id="settings"><label>Prise de vue<select id="mode"><option value="tv">Diffusion TV</option><option value="fixed">Caméra fixe</option></select></label><button class="primary wide" id="go">Démarrer</button></div>
-<div id="exportPane" hidden></div>
-<div id="calPane" hidden><p class="note">Caméra fixe uniquement. Sélectionnez au moins cinq repères répartis sur le terrain. Cliquez d’abord sur le schéma puis au même endroit dans la vidéo.</p><div class="calgrid"><canvas id="ref" width="840" height="548"></canvas><canvas id="shot"></canvas></div><p id="tip"></p><div class="line"><button id="undo" class="sub">Annuler le point</button><button id="auto" class="sub">Retour TV</button><div class="spacer"></div><button id="validate" class="primary">Valider</button></div></div>
-<div id="shotsPane" hidden>
-<p id="shotStats" class="note"></p>
-<div class="line"><select id="example" aria-label="Tir à revoir"></select><span id="verdict" class="chip"></span></div>
-<div class="shotGrid"><canvas id="tacticalShot" width="840" height="548"></canvas>
-<div><h2 id="shotMinute"></h2><div id="evidence"></div>
-<p class="note">Vert · vers le cadre<br>Rouge · écart ou obstacle<br>Jaune · trajectoire incertaine</p>
-<div class="line"><label><input id="showExample" type="checkbox" checked>Flèche</label><label><input id="showChance" type="checkbox" checked>Estimation</label></div>
-<p class="note">La fourchette indique la fréquence des buts sur des tirs comparables. Les données manquantes et les petits groupes empêchent l’estimation.</p></div></div>
-<div class="line"><button class="primary" id="replayEvent">Revoir ×0,5</button><input type="range" id="shotSeek" min="0" max="25" value="15" aria-label="Position du tir"><button class="sub" id="freeze">Arrêt sur tir</button></div>
-<p class="note">Reconstitution des positions annotées de Metrica Sports, match 2. Le test mesure la règle de trajectoire à 5 Hz indépendamment du détecteur vidéo. Estimation contextuelle à partir de StatsBomb Open Data. Aucun verdict officiel.</p></div>
-<p id="error" role="alert"></p></dialog><div id="toast" role="status" hidden></div>
-<script src="/mjpeg.js"></script><script src="/studio.js"></script><script src="/shots.js"></script></body></html>
+
+<!-- Dialogs (conservés et stylisés pour les actions rapides & les tests automatisés) -->
+<dialog id="dialog">
+  <div class="line dialog-head">
+    <h1 id="title"></h1>
+    <div class="spacer"></div>
+    <button id="close" type="button" aria-label="Fermer"><i data-i="close"></i></button>
+  </div>
+  <div id="importPane" hidden>
+    <label class="drop">
+      <span>Choisir une vidéo MP4</span>
+      <input id="file" type="file" accept="video/mp4">
+    </label>
+    <label>Ou lien YouTube public<input id="link" placeholder="https://www.youtube.com/watch?v=…"></label>
+    <div class="pair">
+      <label>Début (s)<input id="start" type="number" min="0" value="0"></label>
+      <label>Durée (s)<input id="length" type="number" min="1" value="120"></label>
+    </div>
+    <label>Modèle
+      <select id="model">
+        <option value="slow">Football · précision hors ligne</option>
+        <option value="fast">Rapide · aperçu expérimental</option>
+      </select>
+    </label>
+  </div>
+  <div id="livePane" hidden>
+    <label>Source
+      <select id="liveSource">
+        <option value="camera">Caméra de cet appareil</option>
+        <option value="network">Caméra IP · flux MJPEG</option>
+        <option value="screen">Partager une fenêtre de diffusion</option>
+        <option value="file">Vidéo actuelle · inférence en temps réel</option>
+        <option value="simulation">Simulation · résultats précalculés</option>
+      </select>
+    </label>
+    <label id="networkOptions" hidden>Adresse du flux HTTP(S)
+      <input id="streamURL" type="url" autocomplete="off" placeholder="https://camera.exemple/stream.mjpg">
+      <small class="note-inline">Flux MJPEG accessible par le navigateur, sans identifiants. Le serveur doit autoriser ce studio via CORS.</small>
+    </label>
+    <p class="note">La caméra demande votre autorisation. La latence affichée mesure le délai entre la capture et le rendu dans ce navigateur.</p>
+  </div>
+  <div id="settings">
+    <label>Prise de vue
+      <select id="mode">
+        <option value="tv">Diffusion TV</option>
+        <option value="fixed">Caméra fixe</option>
+      </select>
+    </label>
+    <button class="primary wide" id="go" type="button">Démarrer</button>
+  </div>
+  <div id="exportPane" hidden></div>
+  <div id="calPane" hidden>
+    <p class="note">Caméra fixe uniquement. Sélectionnez au moins cinq repères répartis sur le terrain. Cliquez d’abord sur le schéma puis au même endroit dans la vidéo.</p>
+    <div class="calgrid">
+      <canvas id="ref" width="840" height="548"></canvas>
+      <canvas id="shot"></canvas>
+    </div>
+    <p id="tip"></p>
+    <div class="line">
+      <button id="undo" class="sub" type="button">Annuler le point</button>
+      <button id="auto" class="sub" type="button">Retour TV</button>
+      <div class="spacer"></div>
+      <button id="validate" class="primary" type="button">Valider</button>
+    </div>
+  </div>
+  <div id="shotsPane" hidden>
+    <p id="shotStats" class="note"></p>
+    <div class="line">
+      <select id="example" aria-label="Tir à revoir"></select>
+      <span id="verdict" class="chip"></span>
+    </div>
+    <div class="shotGrid">
+      <canvas id="tacticalShot" width="840" height="548"></canvas>
+      <div>
+        <h2 id="shotMinute"></h2>
+        <div id="evidence"></div>
+        <p class="note">Vert · vers le cadre<br>Rouge · écart ou obstacle<br>Jaune · trajectoire incertaine</p>
+        <div class="line shot-checks">
+          <label><input id="showExample" type="checkbox" checked>Flèche</label>
+          <label><input id="showChance" type="checkbox" checked>Estimation</label>
+        </div>
+        <p class="note">La fourchette indique la fréquence des buts sur des tirs comparables. Les données manquantes et les petits groupes empêchent l’estimation.</p>
+      </div>
+    </div>
+    <div class="line shot-transport">
+      <button class="primary" id="replayEvent" type="button">Revoir ×0,5</button>
+      <input type="range" id="shotSeek" min="0" max="25" value="15" aria-label="Position du tir">
+      <button class="sub" id="freeze" type="button">Arrêt sur tir</button>
+    </div>
+    <p class="note">Reconstitution des positions annotées de Metrica Sports, match 2. Le test mesure la règle de trajectoire à 5 Hz indépendamment du détecteur vidéo. Estimation contextuelle à partir de StatsBomb Open Data. Aucun verdict officiel.</p>
+  </div>
+  <p id="error" role="alert"></p>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="/mjpeg.js"></script>
+<script src="/studio.js"></script>
+<script src="/shots.js"></script>
+</body>
+</html>
