@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/onze.svg" type="image/svg+xml"><title>Onze — Studio tactique</title><link rel="stylesheet" href="/studio.css"></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 42 34"><path d="M12 2h12L12 32H0zm17 0h12L29 32H17z"/></svg>ONZE</div><span class="division">Studio d’analyse</span>
+<div class="spacer"></div><button id="camera" class="sub"><i data-i="cast"></i>Quasi-direct</button><button class="primary" id="open"><i data-i="plus"></i>Nouvelle analyse</button></header>
+<main>
+<div class="matchbar"><select id="library" aria-label="Choisir une analyse"></select><span id="type" class="chip"></span><span id="dimension" class="dim"></span><div class="spacer"></div><button id="save" class="sub"><i data-i="download"></i>Exporter</button></div>
+<div id="notice" hidden></div>
+<section class="layout">
+<div class="viewer">
+<div class="surface">
+<div id="stage"><video id="video" preload="auto" playsinline muted></video><canvas id="overlay"></canvas><div class="label" id="pauseLabel" hidden>Plan exclu · analyse en pause</div><div id="liveBadge" hidden></div><div id="trackingMsg" hidden></div></div>
+<div class="transport">
+<div id="seekbox"><div id="segments"></div><input id="seek" aria-label="Position" type="range" value="0" min="0" max="30" step="0.01"></div>
+<div class="line"><button aria-label="Lecture" id="play" class="round"><i data-i="play"></i></button><button title="Reculer de 5 s" id="back"><i data-i="back"></i></button><button title="Avancer de 5 s" id="next"><i data-i="next"></i></button>
+<span id="clock">00:00</span><span class="dim" id="duration"></span><div class="spacer"></div><select aria-label="Vitesse" id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+<button id="var" title="Revoir les 10 dernières secondes au ralenti">VAR 10 s</button><button id="full" title="Plein écran"><i data-i="full"></i></button></div>
+</div></div>
+<div class="toolbar card"><div class="line"><h2>Affichage</h2><div class="spacer"></div><button id="reset" class="text">Réinitialiser</button></div><div id="toggles"></div></div>
+<div id="perf" class="metrics"></div>
+</div>
+<aside class="card">
+<nav><button data-tab="tactics" class="active">Tactique</button><button data-tab="team">Effectif</button><button data-tab="quality">Qualité</button></nav>
+<div class="panel" id="tactics">
+<div class="line"><h2>Vue du terrain</h2><div class="spacer"></div><button class="text" id="calibrate"><i data-i="target"></i>Calibrer</button></div>
+<div class="filters"><select id="teamFilter" aria-label="Équipe"></select><select id="player" aria-label="Joueur"></select></div>
+<div id="field"><canvas id="map" width="840" height="548"></canvas><span id="mapHint"></span></div>
+<div class="line legend"><span id="a"></span><span id="b"></span></div>
+<div class="signal" id="qualityHint"></div>
+<div id="playerData"></div>
+<h2>Structure collective</h2>
+<div id="stats"></div>
+<p class="note" id="statNote"></p>
+</div>
+<div class="panel" id="team" hidden>
+<h2>Effectif du match</h2>
+<div class="pair"><label>Équipe A<input id="home" maxlength="45"></label><label>Équipe B<input id="away" maxlength="45"></label></div>
+<label>Piste à associer<select id="assign"></select></label>
+<div class="pair names"><label>Nom du joueur<input id="name" maxlength="45" placeholder="Nom du joueur"></label><label>Maillot<input id="number" maxlength="4" inputmode="numeric" placeholder="N°"></label></div>
+<div class="line"><button class="primary" id="apply">Enregistrer</button><button class="sub" id="clear">Dissocier</button></div>
+<p class="note">Cliquez sur un joueur dans la vidéo pour sélectionner sa piste. Les noms sont masqués en cas de suivi incertain.</p><div id="roster"></div>
+</div>
+<div class="panel" id="quality" hidden><h2>Qualité de l’analyse</h2><div id="details"></div><p class="note">Les identifiants peuvent changer après une occultation. Les mesures TV sont des estimations. Un tir potentiel ne constitue ni un verdict ni un xG officiel.</p></div>
+</aside></section>
+<footer>ONZE &nbsp; / &nbsp; Studio local <div class="spacer"></div><span id="engine"></span></footer>
+</main>
+<dialog id="dialog"><div class="line"><h1 id="title"></h1><div class="spacer"></div><button id="close" aria-label="Fermer"><i data-i="close"></i></button></div>
+<div id="importPane" hidden><label class="drop">Choisir une vidéo MP4<input id="file" type="file" accept="video/mp4"></label><label>Ou lien YouTube public<input id="link" placeholder="https://www.youtube.com/watch?v=…"></label><div class="pair"><label>Début (s)<input id="start" type="number" min="0" value="0"></label><label>Durée (s)<input id="length" type="number" min="1" value="120"></label></div><label>Modèle<select id="model"><option value="slow">Football · précision hors ligne</option><option value="fast">Rapide · aperçu expérimental</option></select></label></div>
+<div id="livePane" hidden><label>Source<select id="liveSource"><option value="camera">Caméra de cet appareil</option><option value="network">Caméra IP · flux MJPEG</option><option value="screen">Partager une fenêtre de diffusion</option><option value="file">Vidéo actuelle · inférence en temps réel</option><option value="simulation">Simulation · résultats précalculés</option></select></label><label id="networkOptions" hidden>Adresse du flux HTTP(S)<input id="streamURL" type="url" autocomplete="off" placeholder="https://camera.exemple/stream.mjpg"><span>Flux MJPEG accessible par le navigateur, sans identifiants. Le serveur doit autoriser ce studio via CORS.</span></label><p class="note">La caméra demande votre autorisation. La latence affichée mesure le délai entre la capture et le rendu dans ce navigateur.</p></div>
+<div id="settings"><label>Prise de vue<select id="mode"><option value="tv">Diffusion TV</option><option value="fixed">Caméra fixe</option></select></label><button class="primary wide" id="go">Démarrer</button></div>
+<div id="exportPane" hidden></div>
+<div id="calPane" hidden><p class="note">Caméra fixe uniquement. Sélectionnez au moins cinq repères répartis sur le terrain. Cliquez d’abord sur le schéma puis au même endroit dans la vidéo.</p><div class="calgrid"><canvas id="ref" width="840" height="548"></canvas><canvas id="shot"></canvas></div><p id="tip"></p><div class="line"><button id="undo" class="sub">Annuler le point</button><button id="auto" class="sub">Retour TV</button><div class="spacer"></div><button id="validate" class="primary">Valider</button></div></div>
+<p id="error" role="alert"></p></dialog><div id="toast" role="status" hidden></div>
+<script src="/mjpeg.js"></script><script src="/studio.js"></script></body></html>

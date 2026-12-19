@@ -1,4 +1,4 @@
-﻿import csv
+import csv
 import json
 import shutil
 import subprocess
@@ -49,7 +49,13 @@ class Pipeline:
     def __init__(self, registry_path: str | Path) -> None:
         self.registry = load_registry(registry_path)
         self.model_config = enabled_model(self.registry, "player")
-        self.model = YOLO(self.model_config["file"])
+        self.custom = None
+        if self.model_config["file"].endswith(".onnx") or "yolo11n.pt" in self.model_config["file"]:
+            from app.detector import Detector
+            self.custom=Detector(self.model_config["file"],self.model_config["input_size"],
+                                 self.model_config["threshold"],self.model_config.get("ball_threshold"))
+        else:
+            self.model = YOLO(self.model_config["file"])
         self.device = 0 if torch.cuda.is_available() else "cpu"
         self._reset()
 
@@ -65,6 +71,8 @@ class Pipeline:
         self.track_ids: set[int] = set()
 
     def _detect(self, frame: np.ndarray) -> list[dict]:
+        if self.custom is not None:
+            return self.custom(frame)
         result = self.model.predict(
             frame,
             imgsz=int(self.model_config["input_size"]),
@@ -221,6 +229,8 @@ class Pipeline:
                 if frame_index % detect_step == 0:
                     time_s = frame_index / source_fps
                     detections = cache.get(frame_index, frame, self._detect)
+                    if frame_index % (detect_step * 5) == 0 and getattr(self,"progress",None):
+                        self.progress(frame_index/max(total_frames,1))
                     if frame_index % (detect_step * 20) == 0:
                         done = (frame_index + 1) / max(total_frames, 1)
                         eta = (time.perf_counter()-started) * (1-done) / done
