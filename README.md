@@ -2,6 +2,8 @@
 
 Base code by Abdullah Tarek, used with permission, adapted and extended by Abdelaziz Lahder.
 
+[Dépôt GitHub public](https://github.com/AZIZLAHDER199/football-analysis-ai) · Le code source et les notebooks y sont publiés ; les vidéos, jeux de données, résultats générés et grands modèles restent exclus du dépôt.
+
 ## Ouvrir le studio Onze
 
 Sur ce PC, dans PowerShell, exécuter la commande suivante. Le lanceur démarre le serveur local et ouvre la page dans le navigateur par défaut.
