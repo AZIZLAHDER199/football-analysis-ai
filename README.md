@@ -1,8 +1,6 @@
 # Football AI: 11 vs 11
 
-An open-source football video analysis studio and computer-vision toolkit. Original project by Abdullah Tarek, used with permission and adapted and extended by Abdelaziz Lahder.
 
-[Public GitHub repository](https://github.com/AZIZLAHDER199/football-analysis-ai). Source code, documentation, tests, and training notebooks are included. Local footage, datasets, generated analysis, caches, credentials, and large model weights are excluded.
 
 ## Features
 
