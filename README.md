@@ -106,7 +106,9 @@ Browser tests additionally require Chrome, Node.js and Playwright Core (for exam
 
 This project is an analysis aid, not an officiating system. Tracking labels, player counts, pitch coordinates, ball detections and shot estimates have known errors and vary with the footage. Review the evidence and limitations in [PROGRESS.md](PROGRESS.md) before relying on any metric.
 
-## Backend commands for a new installation
+## Historical backend and Phase 0–1 reference
+
+The following legacy commands, asset notes, and measurements describe an earlier revision. They are retained for historical context only; use the current installation instructions above.
 
 Run from the repository root in PowerShell with Python 3.12 and FFmpeg plus ffprobe on PATH. Use the supplied models/best.pt and sample videos. For a clean clone see the author's [model](https://drive.google.com/file/d/1DC2kCygbBWUKheQ_9cFziCsYVSRw6axK/view) and [sample](https://drive.google.com/file/d/1t6agoqggZKx6thamUuPAIdN_1zR9v9S_/view) and verify the hashes below before loading. Keep datasets, local media, generated artifacts and weights out of Git.
 
