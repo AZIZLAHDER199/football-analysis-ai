@@ -1,44 +1,110 @@
-# Football AI • 11 vs 11
+# Football AI: 11 vs 11
 
-Base code by Abdullah Tarek, used with permission, adapted and extended by Abdelaziz Lahder.
+An open-source football video analysis studio and computer-vision toolkit. Original project by Abdullah Tarek, used with permission and adapted and extended by Abdelaziz Lahder.
 
-[Dépôt GitHub public](https://github.com/AZIZLAHDER199/football-analysis-ai) · Le code source et les notebooks y sont publiés ; les vidéos, jeux de données, résultats générés et grands modèles restent exclus du dépôt.
+[Public GitHub repository](https://github.com/AZIZLAHDER199/football-analysis-ai). Source code, documentation, tests, and training notebooks are included. Local footage, datasets, generated analysis, caches, credentials, and large model weights are excluded.
 
-## Ouvrir le studio Onze
+## Features
 
-Sur ce PC, dans PowerShell, exécuter la commande suivante. Le lanceur démarre le serveur local et ouvre la page dans le navigateur par défaut.
+### Match analysis studio
+
+- Import a local match video and run background analysis, or open saved analyses from the library.
+- Review video with seeking, playback-speed controls, frame overlays, and annotated match playback.
+- Detect and track players, goalkeepers, referees, and the ball. View track IDs, confidence and analysis metrics; filter by team or track.
+- Assign detected tracks to a roster manually. Edit player names and numbers, team names and kit colors, and review uncertain or broken assignments. Names are user-entered; the app does not identify people biometrically.
+- Explore calibrated pitch positions, player trails, heat maps, team shape and tactical summaries. Calibration quality and coverage are shown; fixed-camera calibration uses image-to-pitch correspondences, while TV-camera anchors are propagated over short periods.
+- Inspect broadcast video with replay/close-up pause detection, a configurable broadcast profile, slow-motion review and an indicative offside line. These are analysis aids, not official VAR decisions.
+- Review shot examples alongside trajectory overlays, estimated shot direction, uncertainty and contextual conversion ranges when the required data is available. The included shot reconstruction uses reference Metrica Sports trajectories; it does not guarantee detections or predictions on arbitrary footage.
+- Export the original or customized annotated video, HTML reports, CSV tables, JSON data and contact sheets. Annotated MP4 exports are silent.
+- Check model and analysis quality, compare models, and review measured performance before activating an accepted model.
+
+### Live and near-live analysis
+
+- Analyze a selected video file, a browser-supported camera or window share, or an HTTP MJPEG stream when the browser permits access.
+- Use live inference over WebSockets or replay previously recorded results in simulation mode.
+- Inspect throughput and latency telemetry. For remote sources without source timestamps, timing begins when frames arrive. Live roster assignments are temporary.
+
+### Detection, tracking and recovery
+
+- The Python pipeline supports configurable YOLO/ONNX detection, CPU inference, benchmarking and model selection through `models/registry.yaml`.
+- Track identities across gaps using motion, camera movement, velocity, appearance and tracker association; suppress duplicate person detections and report tracking diagnostics.
+- Estimate team colors from persistent torso-color clusters and per-track voting. Report raw label changes separately from exported labels.
+- Cache per-sample detections in SQLite, keyed by source/model and analysis settings. Restart interrupted jobs with the same input and output directory; validated video segments can be reused or rebuilt.
+- Produce verification reports, per-frame statistics, tracks, contact sheets and annotated H.264 output. The CLI supports local files.
+
+### Training and evaluation tools
+
+- Keep reproducible GPU/Colab training notebooks and training scripts, including checkpoint resume support.
+- Fetch and prepare attributed public training data, audit grouped splits, evaluate pitch and player detection, and compare candidate models against reference data.
+- Validate shot analysis with Metrica Sports sample events and use StatsBomb Open Data for shot-outcome context.
+- Run automated Python tests and optional browser checks. See [PROGRESS.md](PROGRESS.md) for measured results, evidence, limitations and the latest project checkpoint; see [PREFLIGHT.md](PREFLIGHT.md) for setup notes.
+
+## Launch the studio
+
+On Windows, run from PowerShell:
 
 ```powershell
 Set-Location 'C:\Users\lenovo\Desktop\football_analysis'
 .\Lancer.cmd
 ```
 
-Adresse locale [127.0.0.1:8765](http://127.0.0.1:8765/). Laisser la console ouverte. Ctrl+C arrête le serveur. Un second lancement réutilise le serveur s’il répond. On peut aussi lancer `.venv\Scripts\python.exe -m app.studio --open`. Serveur FastAPI réservé à la machine locale. Le navigateur dessine les calques sans relancer la détection.
+The launcher starts the local server and opens the studio in the default browser. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) if needed. Keep the console open; press Ctrl+C to stop the server. Alternatively, run `.venv\Scripts\python.exe -m app.studio --open`. The FastAPI server binds to the local machine by default.
 
-1. Dans **Plan large**, avancer à 4 s et sélectionner un joueur. Dans l’effectif, indiquer nom, numéro et couleurs des équipes puis appliquer. Tester les boutons d’affichage pendant la lecture. Après une rupture de suivi, confirmer à nouveau l’association. Les noms sont saisis par le coach, sans identification biométrique.
-2. Sélectionner une équipe ou une piste. Activer la carte, la chaleur et les traces. Les données métriques exigent une géométrie validée. En caméra fixe, placer au moins cinq correspondances bien réparties entre le terrain et l’image. En mode TV, les repères automatiques sont propagés pendant de courtes périodes. La couverture varie selon le plan.
-3. Dans **Résumé TV**, observer la suspension des statistiques. Utiliser le ralenti VAR et la ligne indicative sans en déduire une décision officielle. Le profil de diffusion est dans `models/broadcast.json`.
-4. Dans **Étude des tirs**, comparer l’annotation à la flèche, masquer la probabilité ou regarder le ralenti. Cette reconstitution emploie les trajectoires de référence Metrica Sports. Les images courantes peuvent ne produire aucune flèche. Le vert indique une direction cadrée estimée, le rouge un écart ou un obstacle et le jaune une incertitude. Une fourchette représente la conversion observée dans un groupe comparable. Elle reste cachée si le contexte manque.
-5. Ouvrir **Exporter**. La vidéo initiale est disponible immédiatement. Le rendu personnalisé utilise les options visibles, le filtre et l’effectif. Le rapport HTML, les CSV, la planche et les JSON restent disponibles séparément. Les MP4 annotés sont muets.
-6. Dans **Quasi-direct**, choisir le fichier pour calculer de nouvelles détections, une caméra, un partage de fenêtre ou une source HTTP MJPEG autorisée par le navigateur. Le mode simulation lit les résultats enregistrés. Les chiffres d’une caméra distante sans horodatage commencent à l’arrivée. Les affectations du direct restent temporaires. Quitter le mode avant de changer de vidéo.
-7. Importer un MP4 ou un extrait YouTube autorisé. Le mode qualité est coûteux sur CPU. Les tâches de fond enregistrent leurs résultats sous `outputs/studio`. Après interruption, choisir le même match et **Reprendre**. Garder la source, le cache SQLite et les morceaux encodés. Pour reprendre un export personnalisé, redemander les mêmes options.
+In the studio, choose **Tactics** to inspect the pitch map, team shape and player metrics; **Roster** to edit teams and associate tracks; **Quality** to inspect model performance; **Shot Review** to inspect available shot examples; **Reports & Exports** to download results; or **Near Live** to configure a source. Select a saved analysis in the library to review it.
 
-### Modèle spécialisé
+For trustworthy metric positions, calibrate the pitch and review the reported coverage. For a fixed camera, place at least five well-distributed image-to-pitch correspondences. TV-camera anchor propagation is short-lived and coverage depends on the shot. Use roster assignments as coach-provided labels and reconfirm them after identity breaks.
 
-Les 65 époques Colab sont terminées. Ne pas relancer l’entraînement. Télécharger le fichier original depuis [Drive](https://drive.google.com/drive/search?q=football11n.zip), dossier `Football_AI/football11n-v1`. Dans le panneau Qualité choisir le ZIP ou lancer la comparaison à partir de Downloads.
+## Specialized model
+
+The 65-epoch Colab training run is complete; do not restart it. The original bundle is available from [Google Drive search](https://drive.google.com/drive/search?q=football11n.zip), in `Football_AI/football11n-v1`. Download the ZIP, then choose it in the **Quality** panel or run the comparison from the project root:
 
 ```powershell
-.venv\Scripts\python.exe -m app.compare --deploy
+.\.venv\Scripts\python.exe -m app.compare "$env:USERPROFILE\Downloads\football11n.zip" --deploy
 ```
 
-L’empreinte attendue est `7e7404d978ff6719c78e003f0e68ed2e4fd27f5b3fc9f0a987f1b71c0e1babff`. Le comparateur contrôle les fichiers, choisit sur 49 images de validation, puis confronte les performances sur 33 images réservées aux références football et généraliste. Seule une décision positive active le modèle rapide à la session suivante. Le modèle qualité reste disponible. Consulter `outputs/training/football11n/comparison.json` et `deployment.json`. En attendant, YOLO11n COCO confond les rôles et manque souvent le ballon.
+Expected SHA-256: `7e7404d978ff6719c78e003f0e68ed2e4fd27f5b3fc9f0a987f1b71c0e1babff`. The comparison verifies the archive, selects using 49 validation images, and evaluates on 33 held-out images against football and general-purpose references. The fast model is activated for the next session only if the acceptance checks pass. The quality model remains available. Review `outputs/training/football11n/comparison.json` and `deployment.json`. Until a specialized model passes comparison, the generic COCO YOLO11n model may confuse football roles and miss the ball.
 
-[Mesures et reprise](PROGRESS.md) · [Préparation](PREFLIGHT.md). Le dépôt conserve les sources. Les modèles lourds, médias et analyses locales sont exclus de Git. Pour une nouvelle installation, utiliser Python 3.12, FFmpeg et ffprobe, recréer .venv puis installer requirements.txt, rétablir les médias et modèles de confiance, produire les deux analyses initiales puis lancer `python -m app.analysis`. Les essais navigateur requièrent Chrome, Node et `npm install --prefix .venv playwright-core`. Le lancement sur ce PC utilise les résultats déjà présents.
+## Install and run the backend
 
-### Sources et conditions
+Use Python 3.12 and install FFmpeg and ffprobe separately. Model weights and sample videos are not included in this repository; acquire assets you have permission to use and verify their hashes before loading them. From the repository root in PowerShell:
 
-* [Metrica Sports](https://github.com/metrica-sports/sample-data) fournit les matchs anonymisés et événements pour valider les trajectoires. [StatsBomb Open Data](https://github.com/statsbomb/open-data) fournit le contexte et les issues des tirs. Conserver l’attribution et respecter les conditions de diffusion, y compris le [logo StatsBomb](https://statsbomb.com/media-pack/) pour la publication de résultats. Les vidéos de diffuseurs restent réservées aux essais locaux autorisés.
-* [Modèle terrain](https://huggingface.co/SzymonKulpinski/football-pitch-detection-onnx) et [Ultralytics](https://github.com/ultralytics/ultralytics) sous AGPL-3.0 selon leurs fiches. Vérifier les droits de redistribution des poids historiques et spécialisés avant partage. Les données locales et les effectifs restent privés.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+After supplying the authorized local media and compatible model files, example commands are:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.run_pipeline path\to\match.mp4 --output-dir outputs\match
+.\.venv\Scripts\python.exe -m app.verify outputs\match
+.\.venv\Scripts\python.exe -m app.benchmark --existing-onnx models\best.onnx
+```
+
+The pipeline writes an annotated video, tracks CSV, statistics, tracker configuration, contact sheet and verification report. The verifier decodes the rendered output and checks the sampling, CSV, team-switch and tracker details. Add `--clean` to the verifier for clean-clip checks and `--swap-teams` to the pipeline to reverse team colors. ONNX models must expose compatible class names and YOLO outputs.
+
+To fetch and prepare the public training dataset or run the recovery tests:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.fetch_data
+.\.venv\Scripts\python.exe -m app.prepare_data
+$env:PYTHONPATH = $PWD.Path
+.\.venv\Scripts\python.exe tests\check_training.py
+.\.venv\Scripts\python.exe tests\check_hour.py
+```
+
+Browser tests additionally require Chrome, Node.js and Playwright Core (for example, `npm install --prefix .venv playwright-core`). Read [PROGRESS.md](PROGRESS.md) before training or recovery work; preserve existing proof directories and use new output paths for experiments.
+
+## Data sources, licensing and privacy
+
+- [Metrica Sports sample data](https://github.com/metrica-sports/sample-data) provides anonymized matches and events for trajectory validation.
+- [StatsBomb Open Data](https://github.com/statsbomb/open-data) provides shot context and outcomes. Preserve attribution and follow its publication terms, including the [StatsBomb logo requirements](https://statsbomb.com/media-pack/) when publishing results.
+- The [football player detection dataset](https://huggingface.co/datasets/martinjolif/football-player-detection) is attributed to Roboflow and identified as CC BY 4.0 in its `data.yaml`. Confirm the license and attribution terms before redistributing data or derived materials.
+- The [pitch model](https://huggingface.co/SzymonKulpinski/football-pitch-detection-onnx) and [Ultralytics](https://github.com/ultralytics/ultralytics) are listed as AGPL-3.0; check the relevant model cards and project licenses for the exact assets you use. Verify redistribution rights for historical and specialized model weights before sharing them.
+- Broadcaster footage is for authorized local testing only. Confirm match boundaries, club consent and footage rights before training or publishing derived material. Local data and roster information should remain private.
+
+This project is an analysis aid, not an officiating system. Tracking labels, player counts, pitch coordinates, ball detections and shot estimates have known errors and vary with the footage. Review the evidence and limitations in [PROGRESS.md](PROGRESS.md) before relying on any metric.
 
 ## Backend commands for a new installation
 
